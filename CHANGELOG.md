@@ -1,0 +1,2060 @@
+# Changelog
+
+## 0.28.05
+
+### Browse / genre filters (parity with Seerr web)
+
+- **Full TMDB genre lists** – The Movies/Series filters drawer loads genres from `genres/movie` and `genres/tv` instead of the paginated `discover/genreslider/*` path (which only ever surfaced the first client-side page of genres). Users now see every official TMDB genre, alphabetically sorted, aligned with how the Seerr web browse filters work.
+- **Home carousel unchanged** – The main-screen Movie/Series genre rows still use `discover/genreslider/*` so backdrop artwork remains unchanged.
+- **`GenreResponse.backdrops`** – Defaults to an empty list so the same model deserializes both endpoints (`genres/*` omits backdrops).
+- **Clear API naming** – Carousel helpers renamed to `getMovieGenreSlider` / `getTVGenreSlider`; filter loaders renamed to `getMovieGenresForFilters` / `getTVGenresForFilters`. Credits to [@leceuv](https://github.com/leceuv) for the filter endpoint fix ([#6](https://github.com/devmesh-git/seerrtv/pull/6)).
+
+### User profiles / remote avatars
+
+- **`UserProfile.remoteAvatarUrl`** – Persists the resolved avatar URL from Seerr `/auth/me` when the backend supplies Plex thumbs or root-relative paths (`/avatarproxy/...`, Jellyfin/Emby).
+- **`AvatarUrlResolver`** – Normalizes avatar strings to absolute HTTPS URLs against the configured Seerr origin (handles absolute URLs, protocol-relative `//`, and leading `/`).
+- **`ProfileAvatar` composable** – Circular avatar with Coil loading over initials fallback; logs failures and falls back cleanly when the image cannot load.
+- **Authenticated profile images** – Shared Coil `ImageLoader` attaches `SeerrImageAuthInterceptor`, which applies existing session/API-key cookies and CSRF headers to requests targeting the Seerr host (`authenticateImageRequestIfNeeded` in `SeerrApiService`).
+- **UI wiring** – Top bar, settings header, profile selection, and profile management screens use `ProfileAvatar` with persisted remote URLs.
+
+### Build toolchains & dependencies
+
+- **`tv/build.gradle.kts`** – Version 0.28.05 (versionCode 128).
+- **Android Gradle Plugin** – 9.2.1.
+- **Kotlin** – 2.3.21; **KSP** – 2.3.2.
+- **Compose BOM** – 2026.05.00 (Compose UI/Foundation 1.11.1 per BOM pins).
+- **Other bumps** – Ktor 3.5.0; Coil 3.4.0; assorted AndroidX lifecycle/navigation versions aligned with the catalog.
+- **Gradle wrapper** – 9.4.1.
+
+### CI
+
+- **Discord notifications** – Workflow also reacts to GitHub **release** events (published) and tag pushes (in addition to existing triggers).
+
+### Files Modified
+
+- `.github/workflows/discord-notifications.yml` – Release/tag Discord notification steps.
+- `gradle/libs.versions.toml` – AGP, Kotlin, Compose BOM, Ktor, Coil, and related dependency bumps.
+- `gradle/wrapper/gradle-wrapper.properties` – Gradle 9.4.1.
+- `tv/build.gradle.kts` – Version 0.28.05 (versionCode 128).
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – Coil `ImageLoader` adds `SeerrImageAuthInterceptor`.
+- `tv/src/main/java/ca/devmesh/seerrtv/di/AppModule.kt` – Registers `SeerrImageAuthHolder.apiService` for image auth.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Genre slider vs filter endpoints; `authenticateImageRequestIfNeeded`; optional `GenreResponse.backdrops`.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrImageAuthHolder.kt` – **New** — holder for image-auth delegation.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrImageAuthInterceptor.kt` – **New** — OkHttp interceptor for Seerr-hosted images.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/UserProfile.kt` – `remoteAvatarUrl` field.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/UserModels.kt` – **Removed** (unused types consolidated elsewhere).
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/ProfileAvatar.kt` – **New** — remote avatar + initials UI.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MainTopBar.kt` – Uses `ProfileAvatar`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsScreen.kt` – Uses `ProfileAvatar`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/UserProfileSelectionScreen.kt` – Uses `ProfileAvatar`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/UserProfilesManagementScreen.kt` – Uses `ProfileAvatar`.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/AvatarUrlResolver.kt` – **New** — Seerr avatar URL resolution.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – Persist/restore `remoteAvatarUrl` on profiles.
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/MediaDiscoveryViewModel.kt` – `loadGenres` uses filter genre endpoints + sort.
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/SeerrViewModel.kt` – Calls renamed genre slider methods.
+
+---
+
+## 0.28.04
+
+### Estonian (ET) Language Support
+
+- **Full UI Localization** – Added comprehensive Estonian translations for the entire application interface (over 500 strings).
+- **Settings Integration** – Estonian is now selectable as both an Application Language and a Discovery Language in the settings menu.
+- **UI Optimization** – Tailored the length of Estonian translations specifically for TV screens to ensure critical labels and descriptions fit without clipping or overlapping.
+- **Supported Languages** – Registered the Estonian locale (`et`) in the core language management system to ensure persistence across sessions.
+
+### Files Modified
+
+- `tv/build.gradle.kts` – Version 0.28.04 (versionCode 127).
+- `tv/src/main/res/values/strings.xml` – Added Estonian language name and setting keys.
+- `tv/src/main/res/values-et/strings.xml` – New Estonian localization resource file.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsScreen.kt` – Registered Estonian in the UI selection menus.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – Added `et` to `SUPPORTED_APP_LANGUAGES`.
+
+---
+
+## 0.28.03
+
+### Seerr CSRF & session cookies
+
+#### API client
+- **Set-Cookie handling** – Parses `connect.sid`, `_csrf`, and `XSRF-TOKEN` from Seerr responses and merges them into session state (or API-key CSRF state when using `X-Api-Key` without a browser session).
+- **Request headers** – Session-based auth sends `Cookie` with `connect.sid` and optional `_csrf`; unsafe methods (`POST` / `PUT` / `PATCH` / `DELETE`) also send `X-XSRF-TOKEN` when available. API-key mode can send `_csrf` / `X-XSRF-TOKEN` the same way when the server enables CSRF protection.
+- **403 vs re-login** – A 403 whose body indicates an invalid CSRF token is no longer treated as a generic authentication failure (avoids wiping a valid session on transient CSRF mismatch).
+- **POST `Content-Type`** – `application/json` is set only for `POST` requests that include a body (avoids incorrect headers on empty POSTs).
+- **Config updates** – API-key CSRF cookies are cleared whenever config changes. Session and cached user info are cleared only when host, auth type, credentials, or Cloudflare client settings actually change (`isSameSeerrConnection`), so harmless config refreshes do not force a full re-login.
+- **`PaginatedResponse` JSON** – `total_pages` / `total_results` are deserialized via `@SerialName` into `totalPages` / `totalResults` so snake_case API fields map correctly to Kotlin properties.
+
+### TV requests & TVDB id
+
+#### Models & request flow
+- **`ExternalIds`** – Added optional `tvdbId` (from the details endpoint) so TV shows can be requested when `mediaInfo.tvdbId` is missing but TMDB/external ids expose TVDB.
+- **Request modal & default request** – TV lookup requirement and submitted `tvdbId` prefer explicit lookup selection, then `mediaInfo.tvdbId`, then `externalIds.tvdbId`. Added debug logging for the resolved source.
+
+### Direct-release APK naming & updates
+
+#### Build & GitHub releases
+- **Launcher asset name** – Direct-release launcher APKs are renamed to `SeerrTV-vX.Y.Z.launcher.apk` (dot before `launcher`) so GitHub’s default name sort lists the main app APK first; legacy `SeerrTV-vX.Y.Z-launcher.apk` remains supported.
+- **In-app updater** – `UpdateManager` treats both naming patterns as launcher assets and excludes them from the main-app “first `.apk`” fallback.
+
+### Docs & UX
+
+- **README** – Documented the new launcher filename; bug-report FAQ now points to [Support Logs Guide](docs/HOWTO_SupportLogs.md).
+- **Issue report modal** – Warning when Seerr internal media id is missing is logged only when the issue modal is shown, with a clearer message.
+
+### Profile selection carousel
+
+- **Scroll & center** – The startup profile picker’s horizontal list uses `LazyListState` with side padding and animated scrolling so the focused profile stays centered and no longer moves off-screen when navigating with the d-pad (touch scrolling disabled on the row).
+- **Layout** – Profile column width and inter-item spacing are tightened so avatars sit closer together (wide columns were adding empty space between circles, not just `spacedBy`).
+
+### Dependencies
+
+- **Version catalog** (`gradle/libs.versions.toml`) – Kotlin 2.3.20; Compose BOM 2026.03.01; Compose Foundation/UI 1.10.6; Ktor 3.4.2.
+- **Ktor** – Removed unused `ktor-client-android` and `ktor-client-cio` library entries from the catalog (the app uses the OkHttp client only).
+
+### Files Modified
+
+- `gradle/libs.versions.toml` – Dependency version bumps and unused Ktor catalog cleanup.
+- `tv/build.gradle.kts` – Version 0.28.03 (versionCode 126); direct-release APK rename to `.launcher.apk`.
+- `README.md` – Launcher APK naming; support logs link in FAQ.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – CSRF/session cookies, auth headers, config/session clearing, POST content-type guard; `PaginatedResponse` `@SerialName` mapping; refresh retry `raw = false`; `X-XSRF-TOKEN` cleanup; custom-slider discover typing cleanup.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/UserProfileSelectionScreen.kt` – Centered carousel scroll, tighter profile slot width/spacing, d-pad-only row scrolling.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/CommonModels.kt` – `ExternalIds.tvdbId`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` – Issue modal logging.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/RequestModal.kt` – TVDB resolution from `externalIds`.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UpdateManager.kt` – Launcher asset name compatibility.
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/RequestViewModel.kt` – Default TV request `tvdbId` from `externalIds`.
+
+---
+
+## 0.28.02
+
+### Media details & routing
+
+#### Fix movie/TV details failing with HTTP 500 (`/movie/0`)
+- **Root cause** – v0.28.01 navigation used `tmdbId` ahead of `id` for the details route. Many discover responses include `tmdbId: 0` as a sentinel while `id` holds the real TMDB id; Kotlin’s `tmdbId ?: id` still chose `0`, so the app called `/api/v1/movie/0` and the server returned “Unable to retrieve movie.”
+- **Main screen** – Restored opening media details with `Media.id` (same behavior as v0.27.03). Watchlist rows are still normalized in `SeerrApiService` so `id` matches the TMDB id before items appear in carousels.
+- **Watchlist poster enrichment** – Only align `id` from `tmdbId` when `tmdbId > 0` (never copy `0`). When fetching poster/backdrop, resolve the TMDB key the same way so enrichment does not hit `movie/0` or `tv/0`.
+- **Removed** – The `idForDetailsRoute` / `effectiveIdForTmdbApi` helpers on `Media` (no longer needed for navigation).
+
+### Files Modified
+
+- `tv/build.gradle.kts` – Version 0.28.02 (versionCode 125).
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Watchlist enrichment guards and TMDB key resolution.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – Details navigation uses `id` again.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/MainScreenModels.kt` – Dropped routing helper extensions.
+
+---
+
+## 0.28.01
+
+### Multi-user Profiles
+
+#### Profile-centric configuration
+- Added persistent `UserProfile` support (1:M profiles), each embedding an API configuration.
+- Migrated legacy single-config setups into a default profile and ensured the active profile is always valid.
+- Added `ProfileSettings` to `UserProfile` so app language, discovery language, streaming region, folder selection, clock format, and trailer-webview preference are stored per profile.
+- Updated `SharedPreferencesUtil` getters/setters to read/write active profile settings first, with fallback for legacy global keys.
+- Added migration logic to move legacy global setting keys into profile storage and clean up old keys after migration.
+- Added pending-language persistence for new profile creation flow so language selection can be staged before profile save.
+
+#### Profile selection, management & PIN protection
+- Added `UserProfileSelectionScreen` at startup when multiple profiles exist (or when the single profile is PIN protected).
+- Profile avatars use two-letter initials derived from username/email with uniqueness enforced across profiles.
+- Optional numeric PIN protection is supported locally (hash + verify) before activating a profile.
+- Added `UserProfilesManagementScreen` and a `User profiles` Settings entry to manage profiles (add/configure avatar+PIN/delete) with active-profile-only enforcement.
+- Reused backend user info (e.g., request/quota values) via existing `/auth/me` calls to display profile-specific usage in the management UI.
+- Synced active profile display name/initials from `/auth/me` data after login.
+
+### Top Bar, DPAD & Startup Flow
+- Updated top bar to show the active profile avatar and to route avatar selection to the profile selector.
+- Extended DPAD/focus handling to include avatar focus, profile selection/management routes, and a dedicated details `WATCHLIST_ACTION` focus target.
+- Refined startup/profile-selection handling so config/auth is correctly gated by profile activation.
+- Ensured profile switching re-authenticates with the active profile config, applies one-time selection-skip behavior, and recreates activity where needed so per-profile settings are applied immediately.
+
+### Watchlist Actions in Details
+- Added a dedicated Watchlist action button in media details for Jellyfin/Emby profiles (`Add to Watchlist` / `Remove from Watchlist`).
+- Added optimistic watchlist membership tracking in `SeerrViewModel` with rollback on API error and refresh from watchlist discovery pages.
+- Added explicit watchlist APIs in `SeerrApiService` (`addToWatchlist`, `removeFromWatchlist`, `getWatchlistMembershipItems`) including compatibility fallback when DELETE query parameters are rejected by some OpenAPI setups.
+- Updated discover/watchlist requests to avoid unsupported `language` query usage for that endpoint.
+- Improved watchlist/discovery media normalization by preferring TMDB id for stable routing and carousel state updates.
+
+### Data & Localization
+- Scoped genre caches by discovery language so movie/TV genre metadata refreshes correctly when language changes.
+- Updated splash messages to show media server detection type (`Plex`, `Jellyfin`, `Emby`) or explicit "not configured" status.
+- Added localized strings for watchlist actions/messages, profile settings menu label, and splash media-server detection state.
+- Added/updated translations across `values`, `values-de`, `values-es`, `values-fr`, `values-ja`, `values-nl`, `values-pt`, and `values-zh`.
+
+### Files Modified
+- `tv/build.gradle.kts` – Version bump to 0.28.01 (versionCode 122).
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/model/MainScreenModels.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/model/UserProfile.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/ConfigScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaBrowseScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/UserProfileSelectionScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/UserProfilesManagementScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MainTopBar.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/ActionButtons.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/EnhancedMediaCarousel.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaDetailsActionButtons.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/TopBarController.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsScreen.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/AppFocusManager.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/state/FocusArea.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt`
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/SeerrViewModel.kt`
+- `tv/src/main/res/values/strings.xml`
+- `tv/src/main/res/values-de/strings.xml`
+- `tv/src/main/res/values-es/strings.xml`
+- `tv/src/main/res/values-fr/strings.xml`
+- `tv/src/main/res/values-ja/strings.xml`
+- `tv/src/main/res/values-nl/strings.xml`
+- `tv/src/main/res/values-pt/strings.xml`
+- `tv/src/main/res/values-zh/strings.xml`
+
+---
+## 0.27.03
+
+### Stability & ANRs
+
+#### Coil image cache (request / home refresh)
+- **No main-thread disk eviction** – Clearing the Coil disk cache after a successful media request or during the home “recent requests” refresh no longer runs on the UI thread. Disk deletes can block for a long time on TV/storage and were implicated in production ANRs (`DiskLruCache` / `File.delete` on `main`).
+- **Shared loader + async clear** – `RefreshManager` schedules cache clear via `SeerrTV.clearImageCachesAsync()` on a background dispatcher. `MainScreen` uses `withContext(Dispatchers.IO)` for the same operation with the composable’s `ImageLoader`.
+- **Lazy `ImageLoader`** – `SeerrTV` builds `ImageLoader` (and its OkHttp stack) on first use instead of in `Application.onCreate()`, reducing work during app bind.
+
+#### Compose text layout (emoji / long server strings)
+- **Bounded dynamic text** – Issue comments, creator display names, person aliases, biography (expanded), and media overviews (including “full” mode) are capped and use `maxLines` + `TextOverflow.Ellipsis` where appropriate to avoid long main-thread passes through `EmojiProcessor` / paragraph layout.
+- **`uiTruncateForDisplay()`** – New helper in `tv/src/main/java/ca/devmesh/seerrtv/util/UiText.kt` for consistent display truncation of API/user-provided strings.
+
+#### Media details (title wrapping)
+- **Long titles next to the info panel** – The overview title uses `Row` + `Modifier.weight(1f)` and `widthIn(min = 0)` so the headline measures against the real width of the middle column. Previously, intrinsic single-line width (especially for titles exactly at the “short” length threshold) fought the weighted `Row`/`Column` layout and could collapse to a one-character-wide strip beside the ratings table.
+- **Flex columns** – `MediaDetailsContentLayout` gives the overview and info-table columns `widthIn(min = 0)` and `fillMaxWidth()` on the content row so weighted children can shrink and wrap correctly.
+
+#### Startup / class loading
+- **Lazy Ktor `HttpClient`** – `SeerrApiService` creates its `HttpClient` on first use (thread-safe) instead of at construction time; `refreshClient()` still replaces the client under the same lock.
+- **Smaller dependency surface** – Removed unused `ktor-client-android` and `ktor-client-cio` artifacts (OkHttp engine only), reducing dex/class-load pressure during cold start.
+
+### Build & Versioning
+
+- **Version bump** – Bumped to version 0.27.03 (versionCode 123).
+
+### Files Modified
+
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – `SeerrTV`: lazy `ImageLoader`, `clearImageCachesAsync()`, `applicationScope`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/RefreshManager.kt` – Async cache clear via application context.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – IO dispatcher for cache clear during recent-requests refresh.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/IssueDetailsModal.kt` – Truncation, `remember`, `maxLines` / ellipsis for creator and comments.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/PersonScreen.kt` – Name / aliases / biography bounds.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaInfo.kt` – Overview cap in full mode; `maxLines` / ellipsis; title row `weight` / `widthIn(min = 0)` for proper wrapping.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaDetailsContentLayout.kt` – `fillMaxWidth()` on content row; `widthIn(min = 0)` on weighted overview/info columns.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UiText.kt` – New `uiTruncateForDisplay()` helper.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Lazy, synchronized `HttpClient` lifecycle.
+- `tv/build.gradle.kts` – Version 0.27.03 (versionCode 123); removed extra Ktor client engines.
+
+---
+
+## 0.27.02
+
+### Home Screen & Focus
+
+#### Category row selection consistency
+- **Per-category selected indices** – `ScrollableCategoriesSection` now keeps a stable map of selected carousel indices per `MediaCategory`, keyed to the current discover row set.
+- **Dynamic rows** – When server-driven categories load or reorder, indices are created for new categories and pruned for removed ones so selection state stays aligned with visible rows.
+- **Highlight sync** – `CarouselSection` receives the per-category state so the focused item highlight does not desynchronize from the active category during first load or when row content changes.
+- **Top bar** – Entering the top bar still clears per-category selections (`-1`) so focus transitions remain consistent.
+
+### Build & Versioning
+
+- **Version bump** – Bumped to version 0.27.02 (versionCode 122).
+
+### Files Modified
+
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – `ScrollableCategoriesSection`: per-category `selectedMediaIndices` state map, `LaunchedEffect` sync with `categories` / `selectedCategory` / `selectedMediaIndex`, wiring into `CarouselSection`.
+- `tv/build.gradle.kts` – Version 0.27.02 (versionCode 122).
+
+---
+
+## 0.27.03
+
+### Stability & ANRs
+
+#### Coil image cache (request / home refresh)
+- **No main-thread disk eviction** – Clearing the Coil disk cache after a successful media request or during the home “recent requests” refresh no longer runs on the UI thread. Disk deletes can block for a long time on TV/storage and were implicated in production ANRs (`DiskLruCache` / `File.delete` on `main`).
+- **Shared loader + async clear** – `RefreshManager` schedules cache clear via `SeerrTV.clearImageCachesAsync()` on a background dispatcher. `MainScreen` uses `withContext(Dispatchers.IO)` for the same operation with the composable’s `ImageLoader`.
+- **Lazy `ImageLoader`** – `SeerrTV` builds `ImageLoader` (and its OkHttp stack) on first use instead of in `Application.onCreate()`, reducing work during app bind.
+
+#### Compose text layout (emoji / long server strings)
+- **Bounded dynamic text** – Issue comments, creator display names, person aliases, biography (expanded), and media overviews (including “full” mode) are capped and use `maxLines` + `TextOverflow.Ellipsis` where appropriate to avoid long main-thread passes through `EmojiProcessor` / paragraph layout.
+- **`uiTruncateForDisplay()`** – New helper in `tv/src/main/java/ca/devmesh/seerrtv/util/UiText.kt` for consistent display truncation of API/user-provided strings.
+
+#### Media details (title wrapping)
+- **Long titles next to the info panel** – The overview title uses `Row` + `Modifier.weight(1f)` and `widthIn(min = 0)` so the headline measures against the real width of the middle column. Previously, intrinsic single-line width (especially for titles exactly at the “short” length threshold) fought the weighted `Row`/`Column` layout and could collapse to a one-character-wide strip beside the ratings table.
+- **Flex columns** – `MediaDetailsContentLayout` gives the overview and info-table columns `widthIn(min = 0)` and `fillMaxWidth()` on the content row so weighted children can shrink and wrap correctly.
+
+#### Startup / class loading
+- **Lazy Ktor `HttpClient`** – `SeerrApiService` creates its `HttpClient` on first use (thread-safe) instead of at construction time; `refreshClient()` still replaces the client under the same lock.
+- **Smaller dependency surface** – Removed unused `ktor-client-android` and `ktor-client-cio` artifacts (OkHttp engine only), reducing dex/class-load pressure during cold start.
+
+### Build & Versioning
+
+- **Version bump** – Bumped to version 0.27.03 (versionCode 123).
+
+### Files Modified
+
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – `SeerrTV`: lazy `ImageLoader`, `clearImageCachesAsync()`, `applicationScope`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/RefreshManager.kt` – Async cache clear via application context.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – IO dispatcher for cache clear during recent-requests refresh.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/IssueDetailsModal.kt` – Truncation, `remember`, `maxLines` / ellipsis for creator and comments.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/PersonScreen.kt` – Name / aliases / biography bounds.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaInfo.kt` – Overview cap in full mode; `maxLines` / ellipsis; title row `weight` / `widthIn(min = 0)` for proper wrapping.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaDetailsContentLayout.kt` – `fillMaxWidth()` on content row; `widthIn(min = 0)` on weighted overview/info columns.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UiText.kt` – New `uiTruncateForDisplay()` helper.
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Lazy, synchronized `HttpClient` lifecycle.
+- `tv/build.gradle.kts` – Version 0.27.03 (versionCode 123); removed extra Ktor client engines.
+
+---
+
+## 0.27.02
+
+### Home Screen & Focus
+
+#### Category row selection consistency
+- **Per-category selected indices** – `ScrollableCategoriesSection` now keeps a stable map of selected carousel indices per `MediaCategory`, keyed to the current discover row set.
+- **Dynamic rows** – When server-driven categories load or reorder, indices are created for new categories and pruned for removed ones so selection state stays aligned with visible rows.
+- **Highlight sync** – `CarouselSection` receives the per-category state so the focused item highlight does not desynchronize from the active category during first load or when row content changes.
+- **Top bar** – Entering the top bar still clears per-category selections (`-1`) so focus transitions remain consistent.
+
+### Build & Versioning
+
+- **Version bump** – Bumped to version 0.27.02 (versionCode 122).
+
+### Files Modified
+
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – `ScrollableCategoriesSection`: per-category `selectedMediaIndices` state map, `LaunchedEffect` sync with `categories` / `selectedCategory` / `selectedMediaIndex`, wiring into `CarouselSection`.
+- `tv/build.gradle.kts` – Version 0.27.02 (versionCode 122).
+
+---
+
+## 0.27.01
+
+### Discover & Home Screen
+
+#### Server-driven discover categories (new)
+- **API as source of truth** – Discover rows (order, visibility, custom sliders) are now fully driven by `GET /api/v1/settings/discover`. The Seerr server’s discover settings define what appears on the home screen for all users.
+- **How it works** – The app fetches discover sliders from the API, sorted by `order` and filtered by `enabled`. Built-in categories (Recently Added, Trending, Popular Movies, etc.) and custom sliders configured on the server are shown in one unified list. No local overrides—what the server admin configures is what users see.
+- **Custom sliders** – Server-defined custom sliders are supported; titles are cached locally so labels resolve offline. Refresh updates both the slider list and content from the server.
+
+### Developer tools
+
+#### String resource checker
+- **`scripts/check_string_refs.py`** – New script to detect orphaned strings (defined but unused) and undefined strings (referenced but not in `strings.xml`). Run with `--orphaned` or `--undefined` for a specific check, or no args for both.
+
+### Build & Versioning
+
+- **Version bump** – Bumped to version 0.27.01 (versionCode 121).
+- **Gradle task robustness** – Relaxed `printBuildOutputs` inputs so the task no longer fails when `outputs/bundle` is absent (e.g., direct APK-only builds); it now only declares APK outputs as required and treats AABs as optional.
+
+### Files Modified
+- `tv/build.gradle.kts` – Version 0.27.01 (versionCode 121); `printBuildOutputs` task no longer declares `outputs/bundle` as a required input directory.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsScreen.kt` – Simplified settings menu; consolidated on server-driven discover.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – Removed local discover order/enabled helpers; kept custom slider metadata caching.
+- `tv/src/main/res/values/strings.xml` and `values-*/strings.xml` – Removed orphaned string resources.
+- `scripts/check_string_refs.py` – New script for string reference validation.
+
+---
+
+## 0.26.17
+
+### Settings Screen & Navigation
+
+#### Full-screen Settings Screen
+- **Dedicated `settings` route** – Settings is now a full-screen composable (`SettingsScreen`) instead of an overlay menu, with its own navigation destination and fade transitions.
+- **Two-panel layout** – Settings uses a left-hand menu list with auto-scrolling and a right-hand detail panel that shows contextual descriptions, hints, and summaries for each setting.
+- **Improved About section** – The About view now presents a richer layout with localized copy for the original author, community links, and a short community-driven project description.
+- **Update check UX** – On direct builds, the "Check for Update" row now shows a dedicated detail panel on the right and uses a localized "No update available" toast when no newer version is found.
+
+#### Focus & DPAD Integration
+- **Settings focus state** – Added a `SettingsScreen` entry to `AppFocusState` so the global focus manager can treat Settings as its own screen.
+- **DPAD config for Settings** – Introduced `createSettingsScreenDpadConfig` so Back is handled through `DpadController` (consuming KeyUp) while directional/Enter remain native Compose focus, avoiding double-Back issues.
+- **Main screen restore behavior** – `NavigationCoordinator` and `MainScreen` now treat returns from Settings like returns from Details/Discovery (`settings_to_main` entry type), restoring scroll/focus without re-running initial focus logic and briefly debouncing Back to avoid accidental exits.
+
+### Authentication & Error Handling
+
+#### Auth Error Flow
+- **Explicit `handleAuthenticationError`** – Replaced the generic `handleConnectionError(isAuthenticationError = true)` with a dedicated `handleAuthenticationError()` helper so all auth failures consistently set `isAuthError = true` and show the connection error dialog.
+- **Update validation flow** – Authentication, Cloudflare, and base-connection failures during configuration validation now all route through the unified auth error handler, improving consistency across error paths.
+
+### Build & Versioning
+
+#### Version Code Source of Truth
+- **Centralized version code** – Introduced `appVersionCode` alongside `appVersionName` in `tv/build.gradle.kts`, wiring `defaultConfig.versionCode` to this constant for a single, explicit source of truth.
+- **Version bump** – Bumped to version 0.26.17 (versionCode 120).
+
+### Documentation
+
+#### README
+- **Community site URL** – Normalized the Seerr community website link to `https://seerr.dev` (without trailing slash) for consistency with other references.
+
+### Files Modified
+- `tv/build.gradle.kts` – Added `appVersionCode` constant; wired `versionCode` to it; version bumped to 0.26.17 (versionCode 120).
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – Switched from `SettingsMenu` overlay to `SettingsScreen` route; added `settings` destination; introduced `handleAuthenticationError`; simplified delay call; adjusted top bar focus callback to ignore booleans.
+- `tv/src/main/java/ca/devmesh/seerrtv/navigation/NavigationCoordinator.kt` – Made `navController` a property; enhanced debug logging; added `settings_to_main` entry type and back debounce when returning from Settings.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` – Treated `settings_to_main` like other return types when restoring scroll/focus; expanded initial-focus LaunchedEffect guard to skip when coming back from Settings/Details; added debug logging.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` → `SettingsScreen.kt` – Renamed and refactored into full-screen Settings route with left/right panels, localized detail descriptions, improved About layout, DPAD integration, and updated update-check behavior and dialog lifecycle.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/AppFocusManager.kt` – Added `AppFocusState.SettingsScreen` and `toString` support.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/DpadController.kt` – Mapped `SettingsScreen` to an appropriate DPAD section for focus routing.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/ScreenDpadConfigs.kt` – Added `createSettingsScreenDpadConfig` and routed `"settings"` through it in `getDpadConfigForRoute`.
+- `tv/src/main/res/values/strings.xml` and `values-*/strings.xml` – Added localized Settings descriptions, update-check texts, "no update" toast message, right-panel placeholder, and About copy (including `https://seerr.dev`); reused new strings inside `SettingsScreen`.
+- `README.md` – Updated Seerr community website URL to `https://seerr.dev`.
+
+---
+
+## 0.26.16
+
+### Direct Distribution & Updates
+
+#### Update check (direct flavor)
+- **Correct APK per flavor** – The in-app update check now selects the right asset from GitHub Releases: the main app looks for `SeerrTV-vX.Y.Z.apk` and the launcher build looks for `SeerrTV-vX.Y.Z-launcher.apk`, so each flavor is offered only its own update.
+- **Fallbacks** – If release assets use the legacy single-APK layout, the app still finds the appropriate file (first non-launcher `.apk` for main app, first `-launcher.apk` for launcher).
+
+#### Build & Gradle
+- **Single entry points for direct** – `assembleDirectRelease` and `assembleDirectDebug` each build both the main app and launcher APKs in one run (no need to run two tasks).
+- **Custom APK naming** – Direct release APKs are renamed after build to `SeerrTV-vX.Y.Z.apk` and `SeerrTV-vX.Y.Z-launcher.apk` for consistent uploads to GitHub Releases.
+- **Play build disambiguation** – `bundlePlayRelease` and `bundlePlayDebug` are defined so they build the main Play Store app (playApp); use `bundlePlayAppRelease` / `bundlePlayLauncherRelease` etc. when you need a specific variant.
+- **Configuration-cache safe** – `printBuildOutputs` uses only serializable task inputs (no `Project` capture), so the build works with the configuration cache enabled.
+- **Simplified finalizers** – Output paths are printed only after the four main tasks (`assembleDirectDebug`, `assembleDirectRelease`, `bundlePlayDebug`, `bundlePlayRelease`). The generic `assembleDebug` is no longer a primary target.
+
+### Navigation & Focus
+
+#### Filters Drawer
+- **Active filter count** – The drawer now derives the active filter count directly from `filters.activeCount()` instead of syncing via state and `LaunchedEffect`, so the "Filters (N)" label and clear/indicator stay in sync with the current filter state.
+- **Back handling** – Back from a sub-screen and Back from Categories are handled with a shared action; a short guard prevents dismissing the drawer when Back was used to return from a sub-screen (avoids double-handling), and back presses are debounced to avoid double delivery on fast devices (e.g. Shield).
+
+#### Top Bar
+- **Search screen focus** – On the search route the Top Bar remaps Search to Settings only when the current Top Bar focus is actually Search, so the user can move to Settings/Series/Movies and no longer gets stuck with focus repeatedly reset to Settings.
+- **Back in Top Bar** – Back while focus is in the Top Bar now returns focus to the underlying screen (main, details, search, discovery, browse, person) instead of being consumed with no effect, fixing users getting stuck (e.g. on the search screen).
+
+### Documentation
+
+#### README
+- **Build tasks table** – Added a single table listing the four main build tasks (Play debug/release, Direct debug/release) and their outputs.
+- **Unified build sections** – Play and Direct distribution sections shortened to one code block each; platform notes condensed.
+- **Launcher section** – Simplified to stress `assembleDirectRelease` for both direct APKs and list launcher-only tasks only when needed.
+- **Build variants** – Table updated to reference task names (`bundlePlayRelease`, `assembleDirectRelease`) and note that direct debug also produces both app and launcher APKs.
+- **Release workflow** – Release steps under signing reduced to one paragraph.
+
+### Files Modified
+- `tv/build.gradle.kts` – Version 0.26.16 (versionCode 119); `appVersionName`; rename tasks for direct release APKs; `assembleDirectDebug` / `assembleDirectRelease` / `bundlePlayDebug` / `bundlePlayRelease` entry points; `printBuildOutputs` configuration-cache safe and finalizer list updated.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UpdateManager.kt` – APK asset selection by `IS_LAUNCHER_BUILD` and `SeerrTV-v*` / `-launcher.apk` naming with fallbacks.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/FiltersDrawer.kt` – Active filter count derived from filters; shared Back action with sub-screen guard and debounce.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/TopBarController.kt` – Search-screen focus remap only when Top Bar focus is Search; Back in Top Bar returns focus to underlying screen.
+- `README.md` – Build tasks table, consolidated Play/Direct/Launcher sections, build variants and release workflow updates.
+
+---
+
+## 0.26.15
+
+### Bug Fixes
+
+#### Configuration & API URL Handling
+- **Fixed crash on invalid server URL** – Prevented `IllegalArgumentException` from OkHttp (`HttpUrl$Builder.host`) when the server hostname was empty, contained spaces, or was otherwise malformed (e.g. from browser-based config or stored bad data). Validation now runs before any network call or config save and returns a clear error to the user instead of crashing.
+- **URL sanitization** – Server host input is now cleaned before validation and use: leading/trailing and internal whitespace are collapsed (e.g. `exa mple.com` → `example.com`), pasted full URLs have protocol and path stripped, and protocol is normalized to `http` or `https`. Sanitized values are used for API requests and persisted, so both manual and browser config flows store clean hostname and protocol.
+
+### Technical Improvements
+
+#### Code Quality
+- **OkHttp URL parsing** – Replaced deprecated `HttpUrl.parse(url)` with the Kotlin extension `url.toHttpUrlOrNull()` to align with current OkHttp API and avoid deprecation warnings.
+
+### Files Modified
+- `tv/build.gradle.kts` – Version bumped to 0.26.15 (versionCode 118).
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Added `sanitizeConfigForApi`, `validateBaseUrl`; `buildApiUrl` uses sanitized host/protocol; switched to `toHttpUrlOrNull()`.
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/ConfigViewModel.kt` – Sanitize config before validation and use sanitized config for `updateConfig` and `saveConfig`.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – Added `sanitizeHostnameForApi` and `sanitizeProtocolForApi`.
+
+---
+
+## 0.26.14
+
+### Navigation & Focus
+
+#### Media Browse Screen & Coordinator
+- **Improved DPAD route handling** – Updated `NavigationCoordinator` to track logical DPAD routes separately from the underlying navigation back stack, reducing focus glitches when moving between main, browse, and details screens.
+- **More reliable position restore** – Simplified `MediaBrowseScreen` position restoration so grid position is only restored when returning from details, avoiding unexpected jumps while browsing.
+- **Initial focus behavior refined** – Adjusted initial focus so first entry to Media Browse focuses the grid (first item) instead of the search box, preventing the on-screen keyboard from popping up immediately.
+- **Back navigation polish** – Refined back handling between `MediaBrowseScreen` and `FiltersDrawer` so Back now consistently closes the drawer from its main Categories screen and otherwise returns focus to the sort menu, keeping navigation predictable.
+- **DPAD controller lifecycle** – Ensured browse screens unregister from the DPAD controller when disposed to avoid stale focus registrations and potential memory leaks.
+
+#### GitHub Issues
+- **Navigation & focus fixes** – Resolves GitHub issues [#1](https://github.com/devmesh-git/seerrtv/issues/1), [#2](https://github.com/devmesh-git/seerrtv/issues/2), [#3](https://github.com/devmesh-git/seerrtv/issues/3), and [#4](https://github.com/devmesh-git/seerrtv/issues/4) related to Media Browse initial focus, position restore, back handling, and DPAD route tracking.
+
+### Build & Tooling
+
+#### Gradle & Toolchain
+- **Toolchain resolver integration** – Added the Foojay toolchain resolver plugin in `settings.gradle.kts` and a `gradle-daemon-jvm.properties` file to centralize JVM toolchain URLs across platforms.
+- **Gradle/AGP upgrades** – Updated Android Gradle Plugin to 9.1.0 and bumped the Gradle wrapper to 9.3.1 for better performance and compatibility with current tooling.
+
+#### Dependency Updates
+- **Coil (compose / okhttp)**: 3.3.0 → 3.4.0
+- **Hilt Android / Compiler**: 2.59.1 → 2.59.2
+- **AndroidX Core KTX**: 1.17.0 → 1.18.0
+- **Compose BOM**: 2026.01.01 → 2026.03.00
+- **Compose Foundation / UI**: 1.10.2 → 1.10.5
+- **Compose TV Foundation**: 1.0.0-alpha12 → 1.0.0-beta01
+- **Activity Compose**: 1.12.3 → 1.13.0
+- **Ktor**: 3.4.0 → 3.4.1
+
+### Files Modified
+- `tv/build.gradle.kts` – Version bumped to 0.26.14 (versionCode 117).
+- `settings.gradle.kts` – Added Foojay toolchain resolver plugin.
+- `gradle/gradle-daemon-jvm.properties` – New JVM toolchain configuration file.
+- `gradle/libs.versions.toml` – Dependency version bumps (AGP, Coil, Hilt, AndroidX, Compose, Ktor).
+- `tv/src/main/java/ca/devmesh/seerrtv/navigation/NavigationCoordinator.kt` – DPAD route tracking and navigation logging improvements.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaBrowseScreen.kt` – Position restore, initial focus, and back navigation refinements.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/FiltersDrawer.kt` – Back handling updates for drawer close behavior.
+
+---
+
+## 0.26.13
+
+### App Store Compliance
+
+#### Android TV App Bundle
+- **Resolved App Bundle Rejection** – Removed `<uses-feature android:name="android.hardware.type.television" />` from the manifest. This declaration was causing "App installation issues" on Google Play by restricting device compatibility too strictly.
+- **Target SDK Validation** – Verified and maintained `targetSdk = 36` for Android 16 support.
+
+### Technical Improvements
+
+#### Code Quality (Compiler Warnings)
+- **Resolved Kotlin Compiler Warnings** – Cleaned up various warnings to improve build stability and code cleanliness:
+    - **Redundant Branches** – Removed redundant `else` branches in `when` statements across `MediaDiscoveryScreen.kt`, `MediaCard.kt`, and `SeerrViewModel.kt`.
+    - **Unnecessary Safe Calls** – Removed unnecessary `?.` safe calls on non-null `nativeKeyEvent` in `TrailerOverlay.kt`.
+    - **Deprecated Usage** – Replaced deprecated `java.lang.Object()` with `kotlin.Any()` for Jetpack Compose `remember` keys in `CommonComponents.kt`.
+
+#### Build Configuration
+- **Dependency Management** – Updated `androidyoutubeplayer` to use the Gradle version catalog for better dependency management.
+
+#### Dependency Updates
+- **Kotlin**: 2.2.10 → 2.3.10
+- **Compose BOM**: 2025.12.01 → 2026.01.01
+- **Hilt**: 2.59 → 2.59.1
+- **Ktor**: 3.3.3 → 3.4.0
+- **Kotlinx Serialization**: 1.9.0 → 1.10.0
+- **Compose UI/Foundation**: 1.10.0 → 1.10.2
+- **Activity Compose**: 1.12.2 → 1.12.3
+- **Navigation Compose**: 2.9.6 → 2.9.7
+
+### Files Modified
+- `tv/build.gradle.kts` – Version bumped to 0.26.13 (versionCode 116); dependency updates.
+- `gradle/libs.versions.toml` – Added `androidyoutubeplayer` core version.
+- `tv/src/main/AndroidManifest.xml` – Removed `android.hardware.type.television`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDiscoveryScreen.kt` – Removed redundant `else` branch.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/TrailerOverlay.kt` – Removed unnecessary safe calls.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/CommonComponents.kt` – Replaced `Object()` with `Any()`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaCard.kt` – Removed redundant `else` branch.
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/SeerrViewModel.kt` – Removed redundant `else` branch.
+
+---
+## 0.26.12
+
+### New Features
+
+#### Enhanced Movie Details
+- **Detailed Release Dates** – Now displaying Theatrical, Digital, and Physical release dates for movies when available, based on the selected region.
+
+### Technical Improvements
+
+#### Language & Region Handling
+- **Centralized Language-to-Region Logic** – Moved the `discoveryLanguageToRegion` mapping from `MediaInfoTable` to `CommonUtil.getRegionForLanguage`. This consolidating logic ensures consistent language-to-region mapping across the app (used for determining release dates).
+- **Locale Retrieval Fix** – Replaced `firstOrNull()` on `LocaleList` with an explicit empty check and index access in `MediaInfoTable` to prevent potential crashes on certain Android versions/configurations where the extension function might be missing or behave unexpectedly.
+- **Release Date Parsing Fix** – added `@SerialName("release_date")` annotation to `ReleaseDate` model in `MediaDetailsModels` to ensure API responses are correctly deserialized. Previously `releaseDate` might have been null if the JSON field was `release_date`.
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaInfoTable.kt` – Removed private mapping function; updated to use CommonUtil; fixed LocaleList access.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/CommonUtil.kt` – Added `getRegionForLanguage` function.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/MediaDetailsModels.kt` – Added `@SerialName` annotation to `releaseDate`.
+- `tv/src/main/res/values*/strings.xml` – Added release date type labels.
+
+---
+
+## 0.26.11
+
+### Bug Fixes
+
+#### Movie/Series Genres – Genre switching
+- **Genre selection now updates correctly when switching between genres** – Selecting a genre (e.g. Action), backing out, then selecting another (e.g. Adventure) now loads the correct genre’s content. Previously the shared MediaDiscoveryViewModel kept the prior genre’s results, and the LaunchedEffect only loaded when `searchResults.isEmpty()`, so the new genre was never fetched.
+- **Load trigger logic adjusted** – The discovery LaunchedEffect now loads when results are empty *or* when not returning from media details for the same category, so switching genres triggers a reload while preserving scroll position when returning from details.
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDiscoveryScreen.kt` – Updated LaunchedEffect to call discovery methods when `!GridPositionManager.isReturningFromDetails(screenKey)` in addition to when `searchResults.isEmpty()`.
+
+---
+
+## 0.26.10
+
+### Features
+
+#### Trailer playback
+- **Trailer Player setting** – In Settings, users can choose how trailers open: **YouTube app** (opens `youtube.com/watch?v=…` in the system YouTube app) or **In-app player** (fullscreen overlay with embedded player).
+- **In-app trailer overlay** – When “In-app player” is selected, tapping “Watch Trailer” on media details opens a fullscreen overlay using the android-youtube-player library (WebView/IFrame API). Loading is indicated by a spinner; on error, a red circle with a white X is shown.
+- **D-pad support in overlay** – Back closes the overlay; Left/Right scrub ±10 seconds; Enter/Center toggles play/pause. Focus stays on the overlay (player view is non-focusable).
+
+### Technical
+
+- **TrailerOverlay.kt** – New composable: `YouTubePlayerView` via AndroidView, lifecycle-aware init/release, key handling for Back/Left/Right/Enter, load/error/loaded states.
+- **SharedPreferencesUtil** – Trailer player preference (`trailerPlayerYouTubeApp` / in-app); getter/setter for Settings and MediaDetails.
+- **SettingsMenu** – New “Trailer Player” row with “YouTube app” / “In-app player” options.
+- **MediaDetails** – Reads trailer player preference; opens YouTube Intent for app option or TrailerOverlay for in-app; passes YouTube video ID from media state.
+- **MediaDetailsStateManager** – Trailer YouTube ID exposed for overlay.
+- **MediaStatus** – “Watch Trailer” visibility/behavior wired to trailer URL and player preference.
+- **Strings** – `settingsMenu_trailerPlayer`, `settingsMenu_trailerPlayer_youtubeApp`, `settingsMenu_trailerPlayer_inApp` added in all locales (values, de, es, fr, ja, nl, pt, zh).
+- **tv/build.gradle.kts** – Bumped to 0.26.10 (versionCode 113); added `com.pierfrancescosoffritti.androidyoutubeplayer:core:13.0.0`.
+
+### Files Modified
+- `tv/build.gradle.kts` – Version 0.26.10, android-youtube-player dependency.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` – Trailer player preference, YouTube Intent vs TrailerOverlay.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` – Trailer Player setting row.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/TrailerOverlay.kt` – New file (in-app trailer overlay).
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaStatus.kt` – Watch Trailer and player preference.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/state/MediaDetailsStateManager.kt` – Trailer YouTube ID.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – Trailer player preference.
+- `tv/src/main/res/values/strings.xml`, `values-de`, `values-es`, `values-fr`, `values-ja`, `values-nl`, `values-pt`, `values-zh` – Trailer Player strings.
+
+---
+
+## 0.26.9
+
+### Bug Fixes
+
+#### Media Browse – Filters
+- **Filters no longer carry over between screens** – Entering Media Browse (Movies or Series) now always starts with default filters; filters are cleared on enter (LaunchedEffect) and on leave (DisposableEffect), so returning to the same mode shows "Filters" with 0 count and switching modes never leaves the wrong filters active.
+- **Filters drawer no longer locks up when switching modes** – The Filters drawer always receives filters that match the current screen’s media type; if the ViewModel had movie filters while on Series (or vice versa), the drawer now gets default filters for the current screen instead of mismatched ones.
+
+#### Top Bar – Browse Screens
+- **Hide current browse icon on Movies/Series screens** – On Movies browse the Movies icon is hidden; on Series browse the Series icon is hidden, so the same screen is not pushed again and the bar only shows the other browse option plus Settings and Search.
+- **Top bar D-pad no wrap** – Left/right between top bar icons no longer wraps at the ends on any screen (main with 4 icons, or browse with 3 icons); focus stops at Settings (left) and Search (right).
+- **Enter on current browse icon is no-op** – Selecting the Movies icon when already on Movies browse (or Series when on Series browse) does nothing instead of nesting the same screen.
+
+### Technical Improvements
+
+#### Media Browse
+- **MainTopBar** – Added `showMoviesIcon` and `showSeriesIcon` (default `true`); Movies and Series icons are conditionally rendered so the current browse screen can hide its own icon.
+- **MediaBrowseScreen** – Resets filters on enter and on dispose; passes `showMoviesIcon` / `showSeriesIcon` based on `mediaType`; when moving focus to the top bar, focuses the other browse icon; Filters drawer receives `filtersForDrawer` that matches `mediaType`.
+- **TopBarController** – Left/right handlers branch on `browse/movies` vs `browse/series` vs other routes so only visible icons are in the focus chain and ends do not wrap; Enter on Movies/Series no-ops when already on that browse route.
+
+### Files Modified
+- `tv/build.gradle.kts` – Bumped version to 0.26.9 (versionCode 112).
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaBrowseScreen.kt` – Filter reset on enter/leave; drawer filter guard; top bar icon visibility and initial top-bar focus.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MainTopBar.kt` – `showMoviesIcon` / `showSeriesIcon`; conditional Series and Movies icon rendering.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/TopBarController.kt` – Route-aware left/right (no wrap); Enter no-op when already on same browse screen.
+
+---
+
+## 0.26.8
+
+### Bug Fixes
+
+#### Jellyfin Authentication
+- **Fixed "Jellyfin hostname already configured" auth failure** – When Jellyfin returns this error, the app now retries with a simple username/password login (`/auth/jellyfin`) instead of the full request body, allowing authentication to succeed when the hostname is already set.
+- **Added JellyfinLoginRequest model** – New serializable data class for the simple Jellyfin login payload used in the retry flow.
+
+### Documentation / Project
+
+#### README
+- **Updated badges** – Added Cursor AI development badge, Discord badge, and applied `style=for-the-badge` to license, version, GitHub release, and downloads badges for consistent styling.
+
+### Files Modified
+- `README.md` – Cursor and Discord badges; badge styling.
+- `tv/build.gradle.kts` – Bumped version to 0.26.8 (versionCode 111).
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` – Added `JellyfinLoginRequest`, retry logic for "Jellyfin hostname already configured" with simple login.
+
+---
+
+## 0.26.7
+
+### Bug Fixes
+
+#### Splash / Update Flow
+- **Fixed race between update check and config validation** – On direct flavor, config validation (and `onContinue`) now waits for the startup update check to finish, so the app no longer navigates away from splash before deciding whether to show the update dialog.
+- **Update dialog dismiss now clears state** – Closing the update-available dialog (via back or dismiss) now sets `showUpdateDialog = false` and clears `updateInfoForDialog`, so the dialog closes correctly and state stays in sync.
+
+#### Config / Language
+- **Language step only when no language set** – The config wizard shows the language selection step only when the user has not yet chosen a language (`SharedPreferencesUtil.getAppLanguage(context) == null`); otherwise it goes straight to config selection.
+- **Language preference no longer auto-persisted** – System language is used for the session only when no preference exists; the app no longer writes a resolved system language to preferences until the user explicitly selects a language on the language screen.
+
+### Technical Improvements
+
+#### Config Screen – Language Selection UX
+- **Simplified language step navigation** – Removed the separate focusable “Next” button; Enter on a language now both selects it and advances. D-pad navigation is list-only (no index -1 for Next).
+- **Language step layout** – `ConfigStepLayout` for the language step no longer receives `onNext`, `nextButtonText`, or `nextButtonFocused`; selection + advance is handled by the controller.
+
+#### Update System
+- **Version comparison testability** – `compareVersions` in `UpdateManager` is now a top-level `internal` function so it can be covered by unit tests.
+- **Unit tests for version comparison** – Added `UpdateManagerVersionTest` to verify semantic version comparison and the direct-flavor “update available” logic.
+
+### Files Modified
+- `tv/build.gradle.kts` – Bumped version to 0.26.7 (versionCode 110).
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – Added `updateCheckComplete` state and gated config validation on it; passed through to `SplashScreen`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/ConfigScreen.kt` – Language step visibility from stored preference; simplified language controller (no Next focus); language step uses null next button.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` – Update dialog `onDismissRequest` and `onClose` clear `showUpdateDialog` and `updateInfoForDialog`.
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SplashScreen.kt` – Added `updateCheckComplete` parameter; `onContinue` only when update check complete and (auth complete or not configured).
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` – `resolveAppLanguage` no longer persists system language; only persists when user selects on language screen.
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UpdateManager.kt` – Moved `compareVersions` to top-level `internal fun` for tests.
+
+### Files Added
+- `tv/src/test/java/ca/devmesh/seerrtv/util/UpdateManagerVersionTest.kt` – Unit tests for `compareVersions` and update-availability logic.
+
+---
+
+## 0.26.6
+
+### Bug Fixes
+
+#### Splash / Update Flow
+- **Fixed splash behavior after update dialog closes** - closing the update dialog now keeps the splash screen visible until the user explicitly continues (direct flavor) or automatic navigation occurs (Play flavor), preventing premature transition away from splash.
+
+#### Issue Models Annotation
+- **Resolved future Kotlin annotation target warning** - updated `PrecannedIssue` to use `@param:StringRes` so the `descriptionResId` annotation target remains stable with upcoming Kotlin changes.
+
+### Technical Improvements
+
+#### Build & Tooling
+- **Refined Kotlin plugin wiring** - switched top-level Kotlin serialization plugin to `id("org.jetbrains.kotlin.plugin.serialization") … apply false` and applied it only in the TV module for clearer, AGP 9–compatible configuration.
+- **Hilt plugin compatibility update** - bumped Hilt to `2.59` (compiler and runtime) to align with AGP 9.0.0 and Kotlin 2.2.10.
+- **Deprecated Android Gradle flags cleaned up** - removed obsolete migration toggles from `gradle.properties` and adopted current defaults to eliminate AGP deprecation warnings.
+- **KSP + built‑in Kotlin bridge** - enabled `android.disallowKotlinSourceSets=false` to allow KSP’s current `kotlin.sourceSets` usage to work with AGP 9’s built‑in Kotlin integration.
+- **Version catalog consolidation** - moved the JUnit 4 test dependency to the Gradle version catalog and updated the TV module to use `libs.junit` for unit tests.
+
+#### Build Output Visibility
+- **Automatic build output printing** - added a `printBuildOutputs` Gradle task in the TV module and wired it to run after key assemble tasks so APK (and future AAB) paths are printed at the end of TV builds.
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – adjusted splash/update dialog flow so closing the dialog no longer forces splash off, and `onContinue` controls navigation for direct flavor only.
+- `tv/src/main/java/ca/devmesh/seerrtv/model/IssueModels.kt` – updated `PrecannedIssue` to use `@param:StringRes` for `descriptionResId`.
+- `tv/build.gradle.kts` – bumped version to 0.26.6 (versionCode 109), applied Kotlin serialization plugin explicitly, and added `printBuildOutputs` task plus assemble hooks.
+- `build.gradle.kts` – switched Kotlin serialization plugin to `id("org.jetbrains.kotlin.plugin.serialization") … apply false`.
+- `gradle/libs.versions.toml` – updated Hilt Android and compiler to 2.59 and added a version-catalog entry for JUnit.
+- `gradle.properties` – removed deprecated AGP flags, set `android.dependency.useConstraints=false`, disabled configuration cache comment, and added `android.disallowKotlinSourceSets=false`.
+
+---
+
+## 0.26.5
+
+### Bug Fixes
+
+#### Settings Menu - Default Streaming Region Navigation
+- **Fixed DPAD navigation in Default Streaming Region submenu** - users can now navigate up/down the list and select items using DPAD controls
+- **Removed mouse click handlers** - RadioButton onClick handlers removed to prevent mouse-only interactions on Android TV
+- **Unified navigation pattern** - Default Streaming Region submenu now follows the same navigation pattern as Discovery Language submenu
+- **Enhanced controller integration** - controller now properly handles up/down navigation and Enter key selection for Default Streaming Region
+
+### Technical Improvements
+
+#### Settings Menu Controller Enhancements
+- **Added regions state management** - controller now tracks regions count and list for proper navigation bounds
+- **Improved key event handling** - Default Streaming Region navigation now handled through controller's handleKeyEvent method
+- **Consistent navigation flow** - all submenus now use the same navigation pattern for better maintainability
+- **Removed conflicting event handlers** - eliminated onPreviewKeyEvent that was interfering with controller's key handling
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` - Fixed DPAD navigation for Default Streaming Region submenu, removed onClick handlers, enhanced controller integration
+
+---
+
+## 0.26.4
+
+### Major Features
+
+#### GitHub Releases Integration
+- **Migrated update system to GitHub Releases API** - direct flavor now fetches updates directly from GitHub Releases instead of custom update.json files
+- **Automatic update detection** - app checks `https://api.github.com/repos/devmesh-git/seerrtv/releases/latest` for the latest release
+- **Semantic version comparison** - uses semantic versioning (e.g., "0.26.4" vs "0.26.3") to determine if updates are available
+- **Automatic APK detection** - automatically finds and uses the first `.apk` file in GitHub release assets
+
+### Technical Improvements
+
+#### Update System Refactoring
+- **Removed legacy update.json system** - completely removed custom JSON update file generation and parsing
+- **Simplified UpdateManager** - streamlined code to only handle GitHub Releases API format
+- **Cleaner build process** - removed `generateUpdateJson` Gradle task and related build configuration
+- **Enhanced error handling** - improved error messages and logging for GitHub API interactions
+
+#### Build Configuration
+- **Removed WriteUpdateJsonTask** - eliminated custom Gradle task for generating update.json
+- **Simplified build outputs** - direct release builds now only generate APK files
+- **Updated build messages** - added guidance to upload APK to GitHub Releases
+
+### Documentation Updates
+- **Updated README.md** - removed references to legacy update.json system
+- **Updated release workflow** - documented GitHub Releases upload process
+- **Updated sideload builds section** - now points to GitHub Releases instead of legacy website
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/util/UpdateManager.kt` - Migrated to GitHub Releases API, removed legacy JSON parsing
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SplashScreen.kt` - Updated default update URL to GitHub API
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` - Updated default update URL to GitHub API
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Updated hardcoded update URL to GitHub API
+- `tv/build.gradle.kts` - Removed WriteUpdateJsonTask and generateUpdateJson task registration, simplified build output
+- `README.md` - Updated to reflect GitHub Releases workflow and removed legacy update.json references
+
+---
+
+## 0.26.3
+
+### Major Features
+
+#### First Open Source Release
+- **Initial open source release** - SeerrTV is now fully open source and available to the community
+- **Comprehensive documentation** - added complete documentation suite for contributors and users
+- **Community infrastructure** - established GitHub workflows and templates for open source collaboration
+
+### Documentation & Project Infrastructure
+
+#### New Documentation Files
+- **CHANGELOG.md** - comprehensive version history and release notes
+- **LICENSE** - open source license (Apache 2.0)
+- **CONTRIBUTING.md** - contributor guidelines and development workflow
+- **CODE_OF_CONDUCT.md** - community code of conduct
+- **SECURITY.md** - security policy and reporting guidelines
+- **README.md** - comprehensive project documentation with features, setup, and usage
+
+#### GitHub Infrastructure
+- **Issue templates** - bug report and feature request templates for better issue tracking
+- **Pull request template** - standardized PR template for contributions
+- **FUNDING.yml** - funding configuration for project support
+
+### Codebase Cleanup
+
+#### Project Organization
+- **Enhanced .gitignore** - improved IDE settings and build artifact exclusions
+- **Code style configuration** - standardized formatting rules for consistent codebase
+- **IDE configuration** - added proper IDE settings for Android Studio and VSCode
+- **Build configuration cleanup** - removed unused configurations and streamlined build process
+
+#### UI/UX Improvements
+- **SplashScreen layout improvements** - improved version display and centered message scrolling
+- **Branding removal** - removed commercial branding elements for open source release
+
+### Files Added
+- `.github/ISSUE_TEMPLATE/bug_report.md` - Bug report template
+- `.github/ISSUE_TEMPLATE/feature_request.md` - Feature request template
+- `.github/pull_request_template.md` - Pull request template
+- `.github/FUNDING.yml` - Funding configuration
+- `CHANGELOG.md` - Version history
+- `LICENSE` - Apache 2.0 License
+- `CONTRIBUTING.md` - Contribution guidelines
+- `CODE_OF_CONDUCT.md` - Code of conduct
+- `SECURITY.md` - Security policy
+- `.cursor/rules/seerrtv.mdc` - Cursor IDE rules
+- `.idea/` configuration files - IDE settings
+- `.vscode/` configuration files - VSCode settings
+- `docs/CLOUDFLARE_CONFIGURATION.md` - Cloudflare setup documentation
+- `docs/SIGNING_SETUP.md` - Signing configuration documentation
+
+### Files Modified
+- `.gitignore` - Enhanced with additional IDE settings
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SplashScreen.kt` - Improved layout and message scrolling
+- `README.md` - Complete rewrite for open source release
+- Build configuration files - Cleanup and standardization
+
+---
+
+## 0.26.2
+
+### Major Features
+
+#### Application Localization
+- **Independent App Language** - User interface language is now independent of Discovery Language
+- **Language Selection Flow** - Initial setup wizard now begins with language selection
+- **Automatic Migration** - Existing users automatically use system default language (if supported) or English
+- **Settings Integration** - New "App Language" option in Settings Menu for changing UI language on the fly
+
+### UI/UX Improvements
+
+#### Settings Menu Enhancements
+- **Refined Menu Order** - Reorganized menu for better usability: Config, App Language, Discovery, Region, Folder, Clock, Update, About
+- **Smart Auto-Scrolling** - Menu now proactively scrolls to keep selected items visible and away from screen edges
+- **Title Visibility** - Auto-scroll ensures "Settings" title is always visible when navigating to the top
+- **Smoother Navigation** - Improved index handling and scroll animations
+
+### Bug Fixes
+
+#### Localization & UI
+- **Fixed Settings Menu Ambiguity** - Resolved overload resolution ambiguity in `SettingsMenu.kt`
+- **Missing Translations** - Added `settingsMenu_appLanguage` string resource to all supported languages (de, es, fr, ja, nl, pt, zh)
+- **Compilation Fixes** - Resolved syntax errors in ConfigScreen wizard logic
+
+### Dependency Updates
+
+#### Core Dependencies
+- **Kotlin**: 2.1.0 → 2.1.21
+- **KSP**: 2.1.0-1.0.28 → 2.1.21-2.0.1 (upgraded to KSP2)
+- **Ktor**: 3.3.0 → 3.3.3
+- **Android Gradle Plugin**: 8.13.1 → 8.13.2
+
+#### AndroidX Libraries
+- **Compose BOM**: 2025.09.00 → 2025.12.01
+- **Foundation**: 1.9.1 → 1.10.0
+- **UI**: 1.9.1 → 1.10.0
+- **Lifecycle Runtime KTX**: 2.9.4 → 2.10.0
+- **Lifecycle ViewModel KTX**: 2.9.4 → 2.10.0
+- **Lifecycle Runtime Compose**: 2.9.4 → 2.10.0
+- **Activity Compose**: 1.11.0 → 1.12.2
+- **Navigation Compose**: 2.9.4 → 2.9.6
+- **Webkit**: 1.14.0 → 1.15.0
+
+#### Other Dependencies
+- **Hilt Android**: 2.57.1 → 2.57.2
+- **Hilt Compiler**: 2.57.1 → 2.57.2
+- **ZXing Core**: 3.5.3 → 3.5.4
+- **Gradle Versions Plugin**: 0.52.0 → 0.53.0
+
+### Build Configuration
+
+#### Gradle Settings
+- **Increased Metaspace Memory** - MaxMetaspaceSize increased from 512m to 1024m to resolve out-of-memory errors during compilation
+- **Updated Java Home Path** - Changed to use Android Studio's bundled JBR
+- **Enhanced Plugin Resolution** - Added Maven Central as first repository and KSP resolution strategy in `settings.gradle.kts`
+- **Version Catalog Integration** - Updated build files to use version catalog for Kotlin version instead of hardcoded values
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Locale context wrapping
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/ConfigScreen.kt` - Added Language Selection step
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` - Added App Language, reordered items, fixed scrolling
+- `tv/src/main/java/ca/devmesh/seerrtv/util/LocaleContextWrapper.kt` - New utility for context wrapping
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` - App language persistence
+- `tv/src/main/res/values-*/strings.xml` - Added missing translation
+- `tv/build.gradle.kts` - Version bump to 0.26.2 (versionCode 105)
+- `build.gradle.kts` - Updated to use version catalog for Kotlin version
+- `gradle/libs.versions.toml` - Updated all dependency versions
+- `gradle.properties` - Increased MetaspaceSize to 1024m, updated Java home path
+- `settings.gradle.kts` - Added Maven Central first, KSP resolution strategy
+
+---
+
+## 0.26.1
+
+### Bug Fixes
+
+#### Authentication Race Condition
+- **Fixed intermittent authentication failures on app startup** - resolved issue where first authentication attempt would fail with 500 error but subsequent attempts would succeed
+- **Added client initialization delay** - 100ms delay after HTTP client refresh to ensure client is fully ready before making requests
+- **Improved error handling in refreshClient()** - gracefully handles cases where client might already be closed
+- **Enhanced logging** - added token validation logging to help diagnose authentication issues
+
+#### Authentication Retry Logic
+- **Automatic retry for transient 500 errors** - authentication now automatically retries up to 2 times (3 total attempts) when receiving 500 server errors
+- **Smart retry timing** - 500ms delay between retry attempts to allow server/client to stabilize
+- **Better error reporting** - distinguishes between retryable 500 errors and other authentication failures
+
+#### Filter Drawer Performance
+- **Optimized scroll behavior** - filter list scrolling now only occurs when selected item is outside visible viewport
+- **Reduced unnecessary animations** - prevents scrolling when item is already visible, improving performance
+- **Improved scroll timing** - added small delay to ensure UI has updated before calculating visibility
+
+### Technical Improvements
+
+#### Startup Sequence Optimization
+- **Separated update check from configuration validation** - update check now runs in separate LaunchedEffect to prevent interference
+- **Better lifecycle management** - clearer separation of concerns between update checking and configuration validation
+
+#### Code Quality
+- **Enhanced error handling** - improved exception handling in HTTP client refresh
+- **Better logging** - added diagnostic logging for authentication token validation
+- **Performance optimizations** - reduced unnecessary scroll operations in filter lists
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Added delay after config update, separated update check LaunchedEffect
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` - Added retry logic, token validation logging, improved refreshClient() error handling
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/FiltersDrawer.kt` - Optimized scroll behavior for filter lists
+- `tv/build.gradle.kts` - Version bump to 0.26.1 (versionCode 104)
+
+---
+
+## 0.26.0
+
+### Major Features
+
+#### Unified Media Browse Screens
+- **New MediaBrowseScreen component** - unified browsing interface for both Movies and Series with consistent UI/UX
+- **Grid-based media browsing** with 6-column layout optimized for Android TV
+- **Infinite scroll pagination** with automatic loading of additional results
+- **Position and selection persistence** - grid position and selected item are preserved when navigating to media details and returning
+- **Smart state management** - separate state tracking for Movies and Series browse screens
+- **Seamless navigation** - integrated with existing navigation system and D-pad controls
+
+#### Comprehensive Filtering System
+- **Advanced FiltersDrawer component** - slide-in drawer panel with full D-pad navigation support
+- **Multi-screen filter interface** with 13+ filter categories:
+  - Release Date / First Air Date (date range selection)
+  - Genres (multi-select with search)
+  - Keywords (searchable multi-select)
+  - Original Language (single selection)
+  - Content Rating (multi-select with region support)
+  - Runtime (min/max range)
+  - User Score (TMDB rating range)
+  - Vote Count (min/max range)
+  - Studios (Movies only - searchable single selection)
+  - Networks (TV only - searchable multi-select)
+  - Streaming Services (multi-select with region support)
+  - Region (for content ratings and watch providers)
+- **Active filter count indicator** - displays number of active filters on filter button
+- **Clear all filters** functionality with single action
+- **Filter state persistence** - filters are preserved when navigating away and returning
+- **Smart filter loading** - filter options loaded on-demand when drawer opens
+- **Region-aware filtering** - supports different regions for content ratings and streaming services
+
+#### Sort Menu System
+- **New SortMenu component** - slide-out menu with D-pad navigation matching RequestModal style
+- **Media-type specific sorting**:
+  - Movies: Popularity, Release Date, TMDB Rating, Title (A→Z / Z→A)
+  - Series: Popularity, First Air Date, TMDB Rating, Title (A→Z / Z→A)
+- **Bidirectional sorting** - toggle between ascending/descending for each sort option
+- **Visual sort indicators** - checkmarks show currently selected sort option and direction
+- **Sort state persistence** - sort preferences saved per media type
+
+#### Enhanced Search Experience
+- **CustomSearchBar component** - reusable search bar with consistent styling across the app
+- **D-pad optimized navigation** - proper focus handling for Android TV
+- **Keyboard integration** - Enter key opens on-screen keyboard for text input
+- **Smart focus management** - automatic navigation to results grid when results are available
+- **Inline search** - search results update in real-time as user types
+- **Search state management** - search query preserved during navigation
+
+#### Discovery Grid Component
+- **Extracted DiscoveryGrid component** - reusable grid component for displaying media in grid layout
+- **Optimized infinite scroll** - triggers loading when within 3 rows of bottom
+- **Loading indicators** - shows progress when loading more results
+- **Empty state handling** - proper messaging when no results are found
+- **Grid position tracking** - maintains scroll position and selection state
+
+### Technical Improvements
+
+#### Data Models
+- **New BrowseModels.kt** - comprehensive data models for browse functionality:
+  - `MediaFilters` - complete filter state with all filter types
+  - `SortOption` - enum-based sort options with API parameter mapping
+  - Filter validation and active count calculation
+- **New FilterModels.kt** - filter-related data structures:
+  - `FilterLanguage` - language selection model
+  - Additional filter option models
+
+#### ViewModel Enhancements
+- **MediaDiscoveryViewModel refactoring** - converted from ViewModel to AndroidViewModel for context access
+- **Browse-specific state flows**:
+  - `currentFilters` - tracks active filter state
+  - `currentSort` - tracks current sort option
+  - `activeFilterCount` - count of active filters
+  - Filter option state flows (regions, languages, content ratings, keywords, studios, networks, watch providers)
+- **New browse methods**:
+  - `loadPopularMovies()` / `loadPopularSeries()` - initial browse screen loading
+  - `browseMovies()` / `browseSeries()` - browse with filters and sorting
+  - `applyFilters()` - apply new filters and reset pagination
+  - `applySort()` - apply new sort option
+  - `loadFilterOptions()` - load available filter options
+  - `loadGenres()`, `loadStudios()`, `loadNetworks()`, `loadWatchProviders()` - filter option loaders
+- **Enhanced pagination** - supports browse mode pagination with filter/sort state
+- **Discovery mode tracking** - new `MOVIE_BROWSE` and `TV_BROWSE` modes
+
+#### API Service Enhancements
+- **New browseMedia() method** - comprehensive browse API integration:
+  - Maps MediaFilters to Jellyseerr/TMDB discover endpoint parameters
+  - Supports all filter types (dates, genres, keywords, language, ratings, runtime, scores, votes, studios, networks, watch providers)
+  - Handles pagination with state management
+  - Region-aware parameter construction
+- **Enhanced discoverMovies() and getPopularSeries()** - support for browse mode
+- **New filter option endpoints**:
+  - Region, language, content rating loading
+  - Keyword search
+  - Studio/company search
+  - Network search
+  - Watch provider loading with region support
+- **Seerr server support** - added detection and support for Seerr API (in addition to Overseerr/Jellyseerr)
+- **URL normalization improvements** - better hostname handling and URL construction
+- **Enhanced error messages** - updated to include Seerr in server detection messages
+
+#### State Management
+- **GridPositionManager enhancements**:
+  - `saveSelection()` / `getSavedSelection()` - selection state persistence
+  - `savePosition()` / `getSavedPosition()` - scroll position persistence
+  - `saveBrowseFilters()` / `getSavedBrowseFilters()` - filter state persistence
+  - `saveBrowseSort()` / `getSavedBrowseSort()` - sort state persistence
+  - `clearScreenState()` - clear all state for a screen
+  - `clearBrowseState()` - clear only filter/sort state
+- **Screen-specific state keys** - separate state management for Movies and Series browse screens
+- **Returning from details tracking** - flags to detect when returning from media details screen
+
+#### Navigation Enhancements
+- **NavigationManager updates**:
+  - `navigateToMoviesBrowse()` - navigate to Movies browse screen
+  - `navigateToSeriesBrowse()` - navigate to Series browse screen
+  - Enhanced debug logging for navigation tracking
+- **New browse routes** - "browse/movies" and "browse/series" routes added to navigation graph
+- **D-pad configuration** - new ScreenDpadConfig for browse screens with TopBar, Search, Grid sections
+
+#### Focus Management
+- **AppFocusManager integration** - browse screens integrated with global focus management
+- **DpadController support** - full D-pad navigation support for browse screens
+- **Modal focus handling** - proper focus management when SortMenu or FiltersDrawer are open
+- **Focus restoration** - focus properly restored when returning from media details
+
+### UI/UX Improvements
+
+#### Component Architecture
+- **Modular component design** - extracted reusable components:
+  - `MediaBrowseScreen` - main browse screen
+  - `DiscoveryGrid` - grid display component
+  - `CustomSearchBar` - search input component
+  - `SortMenu` - sort selection menu
+  - `FiltersDrawer` - filter selection drawer
+  - `FilterControls` - individual filter control components
+- **Consistent styling** - all components follow Material Design 3 guidelines
+- **TV-optimized interactions** - all components designed for D-pad navigation
+
+#### Filter Controls
+- **Date range pickers** - intuitive date selection for release dates
+- **Multi-select lists** - checkbox-based selection for genres, keywords, networks, streaming services
+- **Single-select lists** - radio button style for language, studio selection
+- **Range sliders** - for runtime, user score, vote count
+- **Searchable lists** - keyword, studio, network search with real-time results
+- **Clear selection options** - easy reset for individual filters
+
+#### Visual Enhancements
+- **Active filter indicators** - visual feedback for applied filters
+- **Loading states** - proper loading indicators during API calls
+- **Empty states** - user-friendly messages when no results found
+- **Focus highlights** - clear visual feedback for D-pad navigation
+- **Modal animations** - smooth slide-in/out animations for menus and drawers
+
+### Internationalization
+
+#### New String Resources
+- **Browse screen strings** - Movies, Series, No results
+- **Sort menu strings** - Sort By, Popularity, Release Date, First Air Date, TMDB Rating, Title A→Z
+- **Filter strings** - comprehensive filter-related strings:
+  - Filter section names (Release Date, Genres, Keywords, etc.)
+  - Filter control labels (From, To, Min, Max, etc.)
+  - Content rating labels (NR, G, PG, PG-13, R, NC-17)
+  - Language names (English, Spanish, French, etc.)
+  - Filter actions (Clear All, Clear Selection, Apply Range, etc.)
+- **Updated existing strings** - references to "Overseerr/Jellyseerr" updated to include "Seerr"
+- **Plural support** - proper plural forms for Sonarr/Radarr server counts
+
+#### Localization Updates
+- All new strings localized across all supported languages:
+  - English (en)
+  - German (de)
+  - Spanish (es)
+  - French (fr)
+  - Japanese (ja)
+  - Dutch (nl)
+  - Portuguese (pt)
+  - Chinese (zh)
+
+### Bug Fixes
+
+#### Media Discovery Screen
+- **Refactored MediaDiscoveryScreen** - simplified to use shared MediaBrowseScreen component
+- **Improved state management** - better handling of search vs browse modes
+- **Enhanced error handling** - better error messages and recovery
+
+#### Settings Menu
+- **Default streaming region setting** - new setting for default watch provider region
+- **Enhanced settings persistence** - better state management for settings
+
+#### Configuration Screen
+- **Seerr server detection** - added support for detecting Seerr servers
+- **Updated help text** - references updated to include Seerr
+
+### Build Configuration
+
+#### Version Updates
+- **Version Code**: 102 → 103
+- **Version Name**: 0.25.16 → 0.26.0
+- **NDK Version**: 27.0.12077973
+- **Build Tools Version**: 36.1.0
+
+### Files Added
+- `tv/src/main/java/ca/devmesh/seerrtv/model/BrowseModels.kt` - Browse data models
+- `tv/src/main/java/ca/devmesh/seerrtv/model/FilterModels.kt` - Filter data models
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaBrowseScreen.kt` - Unified browse screen
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/DiscoveryGrid.kt` - Reusable grid component
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/CustomSearchBar.kt` - Reusable search bar
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/SortMenu.kt` - Sort selection menu
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/FiltersDrawer.kt` - Filter selection drawer
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/FilterControls.kt` - Filter control components
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Browse route handling, Seerr support
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` - Browse API methods, Seerr detection, filter endpoints
+- `tv/src/main/java/ca/devmesh/seerrtv/viewmodel/MediaDiscoveryViewModel.kt` - Browse functionality, filter management
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDiscoveryScreen.kt` - Refactored to use MediaBrowseScreen
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/ConfigScreen.kt` - Seerr detection updates
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` - Default streaming region setting
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MainTopBar.kt` - Browse screen integration
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/TopBarController.kt` - Browse navigation support
+- `tv/src/main/java/ca/devmesh/seerrtv/navigation/NavigationManager.kt` - Browse route methods
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/AppFocusManager.kt` - Browse focus integration
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/DpadController.kt` - Browse D-pad support
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/focus/ScreenDpadConfigs.kt` - Browse screen D-pad config
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/position/GridPositionManager.kt` - Browse state persistence
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` - Default streaming region support
+- `tv/src/main/res/values/strings.xml` - New browse, sort, filter strings
+- `tv/src/main/res/values-*/strings.xml` - Localized new strings (de, es, fr, ja, nl, pt, zh)
+- `tv/build.gradle.kts` - Version bump, build tools update
+
+---
+
+## 0.25.16
+
+### UI/UX Enhancements
+
+#### Splash Messaging – Sonarr/Radarr
+- Show HD/4K split only when at least one 4K server is configured per server type
+- When no 4K servers exist, display a simplified total-only message (no HD/4K breakdown)
+
+#### Media Card Status Icons
+- **Added deleted status icon** - custom trash can icon displays when media has status 7 (DELETED) from Jellyseerr
+- **Added blacklisted status icon** - custom prohibition/blocked icon displays when media has status 6 (BLACKLISTED) from Jellyseerr
+- **Enhanced status priority system** - deleted status (7) takes highest priority, followed by blacklisted (6), then existing statuses
+- **Consistent icon design** - both new icons follow the established pattern with colored backgrounds and semantic visual representations
+
+#### Status Icon System
+- **CustomTrashIcon** - red circular icon with trash can design for deleted media
+- **CustomBlockedIcon** - black circular icon with prohibition symbol for blacklisted media
+- **Improved status hierarchy** - proper priority ordering: Deleted > Blacklisted > Available > Partially Available > Pending > Not Requested
+- **Dual-tier support** - icons work for both regular and 4K status fields
+
+### Technical Improvements
+- **Enhanced getMediaInfoIcon function** - now properly handles all Jellyseerr status values (1-7)
+- **Canvas-based icon rendering** - custom drawn icons for consistent visual quality
+- **Color scheme alignment** - icons use colors matching the RequestStatus system
+
+### Internationalization
+- Added localized strings for simplified total-only Sonarr/Radarr messages across all supported locales (en, de, es, fr, ja, nl, pt, zh)
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` – conditional messaging for Sonarr/Radarr counts on splash
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/MediaCard.kt` – added CustomTrashIcon and CustomBlockedIcon composables, updated getMediaInfoIcon function
+- `tv/src/main/res/values/strings.xml` – added total-only strings
+- `tv/src/main/res/values-de/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-es/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-fr/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-ja/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-nl/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-pt/strings.xml` – localized total-only strings
+- `tv/src/main/res/values-zh/strings.xml` – localized total-only strings
+
+---
+
+## 0.25.15
+
+### Major Features
+
+#### Issue Permission System Integration
+- **Permission-based issue functionality** - full integration of Jellyseerr's VIEW_ISSUES and CREATE_ISSUES permissions
+- **Smart modal routing** - automatically routes users to appropriate modals based on their permissions
+- **Conditional UI rendering** - ISSUE button and New Issue button visibility controlled by user permissions
+- **MANAGE_ISSUES support** - users with MANAGE_ISSUES permission get both view and create capabilities
+- **Graceful permission handling** - UI adapts seamlessly when users have partial permissions
+
+### UI/UX Enhancements
+
+#### Permission-Aware Issue Interface
+- **Hidden ISSUE button** when user lacks any issue permissions - completely removed from UI and DPAD navigation
+- **Conditional New Issue button** in IssueDetailsModal - only shown to users with CREATE_ISSUES permission
+- **Smart modal selection** based on permissions:
+  - VIEW_ISSUES only: clicking ISSUE goes to view existing issues (create button hidden)
+  - CREATE_ISSUES only: clicking ISSUE goes directly to create new issue (skips view modal)
+  - Both permissions: normal flow (view if issues exist, else create)
+- **Centered button layout** when New Issue button is hidden for better visual balance
+
+#### Enhanced DPAD Navigation
+- **Smart navigation skipping** - DPAD navigation automatically bypasses ISSUE button when user lacks permissions
+- **Seamless flow preservation** - Up from top action button goes directly to TopBar when ISSUE is hidden
+- **Consistent behavior** - Down from OVERVIEW goes to first action button when ISSUE is hidden
+- **No dead-end navigation** - all navigation paths properly skip unavailable buttons
+
+### Bug Fixes
+
+#### Media Details Tag Scrolling
+- **Fixed tag visibility issue** when navigating through many tags - screen now scrolls automatically to keep selected tag visible
+- **Improved viewport calculation** - uses fixed 900px viewport height based on actual Android TV screen dimensions instead of percentage-based calculation
+- **Enhanced tag position tracking** - properly accounts for content offset (poster, action buttons, overview) above tags section
+- **Smart scroll triggering** - scrolls only when tag is outside visible viewport, with proper bounds checking
+- **Better scroll positioning** - positions tags with appropriate padding (120px) for optimal visibility
+- **Added selectedTagIndex to scroll dependencies** - ensures scroll effect triggers when navigating between tags, not just when entering tags section
+
+#### Splash Screen Error Handling
+- **Fixed authentication error handling** - all connection and validation errors now properly trigger authentication error modal
+- **Consistent error flow** - base connection failures, authentication failures, and Cloudflare errors all use unified error handling
+- **Improved user experience** - users can retry authentication or reconfigure without restarting the app
+- **Better error recovery** - proper error state management throughout the validation process
+
+### Technical Improvements
+
+#### Permission Helper Functions
+- **Added canViewIssues()** - checks for VIEW_ISSUES, MANAGE_ISSUES, or ADMIN permissions
+- **Added canCreateIssues()** - checks for CREATE_ISSUES, MANAGE_ISSUES, or ADMIN permissions
+- **Null-safe permission handling** - proper handling of missing or null permission values
+- **Centralized permission logic** in CommonUtil for consistent checks across the app
+
+#### Modal Controller Enhancements
+- **IssueDetailsModalController** updated to handle conditional New Issue button navigation
+- **Smart button navigation** - Up/Down/Left/Right navigation adapts when New Issue button is hidden
+- **No navigation to hidden elements** - controller prevents focus on unavailable buttons
+- **Maintained backward compatibility** with default parameter values
+
+#### MediaDetails Integration
+- **Permission checks on screen load** - retrieves and validates user permissions immediately
+- **hasAnyIssuePermission flag** - combined permission check for simplified DPAD logic
+- **Enhanced Enter key handler** - routes to appropriate modal based on specific permissions
+- **Consistent state management** across all permission-related UI elements
+
+### Security Improvements
+- **Enforced permission boundaries** - users cannot access functionality beyond their permissions
+- **Server-side permission validation** - relies on Jellyseerr's permission system
+- **Graceful permission denial** - UI elements hidden rather than showing error messages
+- **No permission bypass paths** - all routes to issue functionality check permissions
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/util/CommonUtil.kt` - Added permission helper functions (canViewIssues, canCreateIssues)
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Integrated permission checks, updated DPAD navigation, and fixed tag scrolling visibility
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/IssueDetailsModal.kt` - Added conditional New Issue button rendering based on permissions
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/IssueModalController.kt` - Enhanced navigation to skip hidden buttons when permissions are missing
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Fixed authentication error handling for all validation failure scenarios
+- `tv/build.gradle.kts` - Version bump to 0.25.15 (versionCode 101)
+
+---
+
+## 0.25.14
+
+### Bug Fixes
+
+#### Emby Playback - Movies and Series
+- **CRITICAL FIX: Emby playback now works correctly for both movies and series** - resolved issue where playback would drop users at the Emby home screen instead of the specific media item
+- **Fixed itemId extraction** - now prioritizes parsing `mediaUrl` to get the correct item ID instead of using incorrect `externalServiceId`
+- **Enhanced deep link support** - implemented proper `emby://item/{serverId}/{itemId}` URI scheme for Emby TV app
+- **Dual-method launch strategy** - tries deep link first, falls back to StartupActivity with intent extras if needed
+- **Server context preservation** - properly extracts and passes serverId from mediaUrl to maintain authentication context
+
+#### Request Modal - Tag Selection
+- **Fixed tag selection visibility** - tags menu now appears when server has 1 or more tags (previously required 2+ tags)
+- **Changed visibility logic** from `tagsCount > 1` to `tagsCount > 0` to properly support single-tag servers
+- **Improved user experience** - users can now select tags even when only one tag is configured
+
+### Technical Improvements
+- **Rewrote getEmbyPlayUrl()** to prefer URL fragment parsing over externalServiceId (which was pointing to wrong items for both movies and series)
+- **Added comprehensive deep link implementation** with proper serverId/itemId structure
+- **Enhanced fallback chain** with two Emby TV methods before trying regular Android app
+- **Improved logging** throughout the Emby launch process for easier debugging
+- **Fixed tag menu visibility logic** in RequestModalController for proper single-tag support
+
+### User Impact
+- **Movies now launch correctly** to their detail/playback screen in Emby TV
+- **Series now launch correctly** to their detail/playback screen in Emby TV (previously was broken)
+- **Consistent behavior** across all media types with proper navigation to content
+- **Better reliability** with multiple launch methods and proper error handling
+- **Tag selection now available** for servers with any number of tags (including just one)
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Fixed getEmbyPlayUrl() and enhanced tryEmbyPlayback() with deep link support
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/RequestModal.kt` - Fixed tag visibility condition to support single-tag servers
+
+---
+
+## 0.25.13
+
+### Major Features
+
+#### Enhanced Emby Playback System
+- **CRITICAL IMPROVEMENT: Dual Emby app support** - now supports both Emby Android TV and regular Emby Android apps with intelligent fallback
+- **Emby Android TV app support** - uses explicit `StartupActivity` launch with proper server context for direct media navigation
+- **Emby Android app deep link support** - implements official `emby://items/{SERVER_ID}/{ITEM_ID}` URI scheme for seamless media playback
+- **Smart server ID extraction** - automatically extracts and passes server ID from media URLs to maintain authentication context
+- **Comprehensive fallback chain** - tries Android TV app first, then falls back to regular Android app with deep links
+
+### Bug Fixes
+
+#### ConfigScreen Focus Management
+- **FIXED: D-pad navigation not working** when navigating from MainScreen → SettingsMenu → EDIT API
+- **Enhanced focus management** - replaced arbitrary delays with proper Compose focus lifecycle handling
+- **Improved focus request timing** - uses `withFrameMillis` to ensure composition and layout completion before requesting focus
+- **Better error handling** - includes retry logic for focus requests with proper exception handling
+- **State-based interaction control** - only enables interactions after focus is successfully received
+
+#### MainActivity Key Event Handling
+- **Fixed DpadController conflicts** - screens using native Compose focus (config, splash) now bypass DpadController
+- **Improved key event routing** - prevents DpadController from intercepting events on screens that handle their own focus
+- **Enhanced debugging** - added logging to track when DpadController is bypassed for specific routes
+
+#### SettingsMenu Navigation
+- **Streamlined config navigation** - removed unnecessary delays when navigating to ConfigScreen
+- **Immediate navigation** - ConfigScreen now handles its own focus management without external delays
+- **Cleaner state management** - proper submenu closure before navigation
+
+### Technical Improvements
+
+#### Emby Integration Architecture
+- **Dual-launch strategy** - Android TV app uses explicit activity launch, regular app uses deep link scheme
+- **Server context preservation** - extracts and passes server ID to maintain user session context
+- **Enhanced error handling** - comprehensive logging and fallback mechanisms for both app types
+- **User guidance integration** - provides helpful messages about Emby auto-login configuration
+
+#### Focus Management Enhancements
+- **Native Compose focus support** - proper integration with Compose's focus system for config and splash screens
+- **Lifecycle-aware focus requests** - ensures focus is requested at the right time in the composition lifecycle
+- **Robust error recovery** - retry mechanisms for failed focus requests with graceful degradation
+
+#### Code Quality Improvements
+- **Removed arbitrary delays** - replaced timing-based approaches with state-based focus management
+- **Enhanced logging** - comprehensive debug logging for troubleshooting focus and playback issues
+- **Better separation of concerns** - clear distinction between DpadController and native Compose focus handling
+
+### User Impact
+- **Seamless Emby playback** - works with both Android TV and regular Android Emby apps
+- **Reliable config screen navigation** - D-pad navigation works consistently from all entry points
+- **Better user experience** - eliminates focus issues and provides clear feedback for configuration steps
+- **Universal Emby support** - users can play media regardless of which Emby app they have installed
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Enhanced Emby playback with dual app support and deep linking
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/ConfigScreen.kt` - Improved focus management with lifecycle-aware focus requests
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Added DpadController bypass for native Compose focus screens
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/SettingsMenu.kt` - Streamlined config navigation without delays
+
+---
+
+## 0.25.12
+
+### Bug Fixes
+
+#### Emby Playback - Regular Android App Support
+- **CRITICAL FIX: Regular Emby Android app now launches correctly** - fixed playback failure when only the regular Emby app is installed
+- **Removed incorrect CATEGORY_LEANBACK_LAUNCHER** - this Android TV-specific category was preventing the regular Emby app from launching
+- **Enhanced dual-app compatibility** - Android TV version (`tv.emby.embyatv`) uses LEANBACK category, regular app (`com.mb.android`) does not
+- **Improved fallback behavior** - when Android TV app fails, regular app now launches successfully without conflicts
+
+### Technical Improvements
+- **Fixed intent configuration** - removed `addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)` from regular Emby Android app intent
+- **Maintained TV app support** - Android TV version still uses proper LEANBACK_LAUNCHER category
+- **Better error handling** - proper fallback chain ensures users can play media regardless of which Emby app they have installed
+
+### User Impact
+- Users with only the regular Emby for Android app installed can now successfully play media
+- Users with both apps installed experience no changes (TV app is still preferred)
+- Eliminates "no media player found" errors for regular Emby app users
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Fixed `tryEmbyPlayback()` function intent configuration
+
+---
+
+## 0.25.11
+
+### Bug Fixes
+
+#### Emby Playback
+- **CRITICAL FIX: Emby playback now working** - resolved "no media player app found" error for Emby users
+- **Updated intent format** - now uses the same proven approach as Jellyfin (plain itemId with setClassName)
+- **Multi-app support** - tries both Emby for Android TV (`tv.emby.embyatv`) and regular Emby app (`com.mb.android`)
+- **Enhanced compatibility** - Android TV app is tried first, with regular app as fallback for broader device support
+
+### Technical Improvements
+- **Removed broken deep link format** - eliminated `embyatv://tv.emby.embyatv/direct/$itemId` URI scheme
+- **Adopted Jellyfin-style intent** - uses plain `itemId.toUri()` as data with proper activity targeting
+- **Added `putExtra("source", 30)`** - matches working Jellyfin implementation
+- **Enhanced error handling** - better logging and fallback attempts for both Emby packages
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Rewrote `tryEmbyPlayback()` function
+
+---
+
+## 0.25.10
+
+### Bug Fixes
+
+#### MainScreen Navigation
+- **Fixed crash on empty category lists** - prevented IllegalArgumentException when coercing index to invalid range
+- **Added safety check** - ensures maxIndex is at least 0 before calling coerceIn to handle empty data gracefully
+
+### Technical Improvements
+- **Enhanced error handling** in MainScreen category navigation with proper bounds checking
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MainScreen.kt` - Fixed empty list crash in updateSelectedIndex
+
+---
+
+## 0.25.9
+
+### Major Features
+
+#### Fixed Emby Media Server Detection
+- **CRITICAL FIX**: Discovered Jellyseerr returns `mediaServerType: 3` for Emby (not type 2)
+- **Added proper Emby detection** - app now correctly handles type 3 from Jellyseerr API
+- **Immediate Emby support** - Emby users now see correct "Play on Emby" button from first launch
+- **Removed unnecessary complexity** - eliminated JELLYFIN_OR_EMBY enum and auth type checking
+- **Simplified detection logic** - clean switch statement: 1=Plex, 2=Jellyfin, 3=Emby
+
+### Bug Fixes
+
+#### Media Server Detection
+- **Fixed Emby not being detected** - app was treating `mediaServerType: 3` as unknown
+- **Removed JELLYFIN_OR_EMBY fallback type** - not needed with correct API mapping
+- **Cleaned up detection code** - removed authentication type checking logic
+- **Fixed Play button text** - Emby users no longer see "No media player found" message
+
+### Technical Improvements
+- **Simplified SeerrApiService.detectMediaServerType()** to handle types 1, 2, and 3 directly
+- **Removed unnecessary enum value** from MediaServerType
+- **Cleaned up switch statements** in MainActivity, MediaDetails, and ActionButtons
+- **Reduced code complexity** with straightforward API value mapping
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` - Added case for mediaServerType: 3 (Emby)
+- `tv/src/main/java/ca/devmesh/seerrtv/model/CommonModels.kt` - Removed JELLYFIN_OR_EMBY enum
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Removed JELLYFIN_OR_EMBY case
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Removed JELLYFIN_OR_EMBY playback logic
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/ActionButtons.kt` - Removed JELLYFIN_OR_EMBY button text case
+- `_ANALYSIS/EmbyJellyfinDetection.md` - Updated with final solution
+
+---
+
+## 0.25.8
+
+### Major Features
+
+#### Enhanced Emby/Jellyfin Media Server Detection
+- **Smart media server detection** with automatic learning capability for API Key authentication users
+- **Ambiguous type handling** with new JELLYFIN_OR_EMBY media server type for uncertain configurations
+- **Persistent detection memory** that remembers the correct media server type after first successful playback
+- **Splash screen feedback** showing detected media server type during app startup
+- **Fallback playback support** that tries alternative players if the first attempt fails
+
+### Bug Fixes
+
+#### Play Button Issues
+- **Fixed "No media player app found" error** appearing as button text for Emby users with API Key authentication
+- **Fixed missing media server detection** - detection now runs on every app startup instead of relying on cached values
+- **Fixed button text display** for ambiguous media server types (JELLYFIN_OR_EMBY)
+- **Enhanced error handling** with more accurate error messages when playback fails
+
+#### Media Server Detection
+- **Improved type detection logic** to properly handle Emby vs Jellyfin when authentication type is API Key or Local User
+- **Added detection persistence** so the app remembers which player worked after the first successful playback attempt
+- **Enhanced Jellyseerr integration** to properly detect media server type from API responses
+- **Better authentication type handling** for distinguishing between confirmed and ambiguous media server types
+
+### Technical Improvements
+
+#### Detection System Architecture
+- **Added MediaServerType.JELLYFIN_OR_EMBY** enum value for ambiguous type scenarios
+- **Implemented SharedPreferences storage** for detected media server type with save/get/clear methods
+- **Enhanced SeerrApiService.detectMediaServerType()** with comprehensive detection logic and fallback handling
+- **Added detection call to MainActivity.validateConfiguration()** ensuring detection runs on every startup
+
+#### Playback Logic Enhancement
+- **Smart fallback system** that tries alternative players when the primary player fails
+- **Automatic type learning** that saves the working media server type after successful playback
+- **Comprehensive logging** throughout the detection and playback process for easier debugging
+- **Improved error messages** with generic messaging for Jellyfin/Emby cases
+
+#### UI/UX Improvements
+- **Splash screen media server messages** showing detection results during startup:
+  - "Plex media server detected" (green) for confirmed Plex
+  - "Jellyfin media server detected" (green) for confirmed Jellyfin
+  - "Emby media server detected" (green) for confirmed Emby
+  - "Jellyfin or Emby detected (will auto-detect on first playback)" (yellow) for ambiguous type
+  - "No media server configured" (warning) when not configured
+- **Proper Play button text** for all media server type scenarios
+- **Enhanced user feedback** throughout the detection and playback process
+
+### Files Modified
+- `tv/src/main/java/ca/devmesh/seerrtv/model/CommonModels.kt` - Added JELLYFIN_OR_EMBY enum
+- `tv/src/main/java/ca/devmesh/seerrtv/util/SharedPreferencesUtil.kt` - Added detection persistence methods
+- `tv/src/main/java/ca/devmesh/seerrtv/data/SeerrApiService.kt` - Enhanced detection logic
+- `tv/src/main/java/ca/devmesh/seerrtv/MainActivity.kt` - Added detection call and splash screen feedback
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/MediaDetails.kt` - Improved playback logic with fallbacks
+- `tv/src/main/java/ca/devmesh/seerrtv/ui/components/ActionButtons.kt` - Fixed button text for ambiguous type
+- `_ANALYSIS/EmbyJellyfinDetection.md` - Comprehensive requirements and implementation documentation
+
+---
+
+## 0.25.7
+
+### Major Features
+
+#### Emby Media Server Support
+- **Added Emby as a new media server type** allowing users to play content directly from Emby servers
+- **Enhanced media server detection** to differentiate between Emby and Jellyfin based on user authentication type
+- **Emby playback integration** with proper Android TV app launching using `embyatv://` URI scheme
+- **Comprehensive error handling** with localized error messages for Emby app not found scenarios
+- **Fallback support** for Emby in NOT_CONFIGURED mode alongside Plex and Jellyfin
+
+### Technical Improvements
+
+#### Media Server Detection Enhancement
+- **Smart server type detection** using authentication type to distinguish Emby from Jellyfin (both return `mediaServerType: 2`)
+- **Hybrid detection approach** combining server API response with user authentication method
+- **Enhanced SeerrApiService** with improved media server type mapping logic
+- **Updated MediaServerType enum** to include EMBY as a distinct server type
+
+#### UI/UX Enhancements
+- **Updated MediaDetails screen** with Emby playback support and proper intent handling
+- **Enhanced ActionButtons component** to display "Play on Emby" text when Emby is selected
+- **Improved SettingsMenu** to properly display Emby as a configured media server type
+- **Consistent error messaging** across all media server types with proper localization
+
+### Bug Fixes
+- **Fixed media server type detection** to properly handle Emby authentication alongside Jellyfin
+- **Enhanced playback logic** to support Emby's custom URI scheme (`embyatv://tv.emby.embyatv/direct/{itemId}`)
+- **Improved fallback behavior** when no specific media server is configured
+- **Added safety checks in EnhancedMediaCarousel** to prevent IndexOutOfBoundsException
+- **Adjusted scrolling behavior in MediaDetails** to maintain visibility of action buttons
+
+---
+
+## 0.25.6
+
+### Major Features
+
+#### Sonarr Lookup System for TV Series
+- **Series matching** for TV requests when TVDB ID is missing
+- **Interactive series selection** with poster images and detailed information
+- **D-pad navigation** through lookup results with focus management
+- **Smart fallback handling** when automatic matching fails
+- **Seamless integration** with existing request modal workflow
+
+#### Tag Support for Request Categorization
+- **Tag selection interface** in request modal for better organization
+- **Multi-tag support** with checkbox-based selection
+- **Server-specific tags** from Sonarr and Radarr configurations
+- **Default tag behavior** matching Jellyseerr conventions (no tags selected by default)
+- **Enhanced request payload** including selected tag IDs
+
+#### Standardized ActionButton Component
+- **Unified button styling** across the entire application
+- **Consistent dimensions and behavior** for TV navigation
+- **Focus management integration** with D-pad navigation system
+- **Reusable component architecture** for better maintainability
+
+### Technical Improvements
+
+#### Ratings System Optimization
+- **404 response caching** to prevent repeated failed requests for media without ratings
+- **Intelligent cache management** with no-ratings tracking system
+- **Polling optimization** to use cached ratings data during media details updates
+- **Memory efficiency** with automatic cleanup of tracking data
+- **Enhanced error handling** for ratings API failures
+
+#### API Service Enhancements
+- **Sonarr lookup endpoint** integration for series matching
+- **Extended data models** for Sonarr lookup results with comprehensive metadata
+- **Improved error handling** with status code preservation in API results
+- **Enhanced request body support** for tag inclusion in media requests
+
+#### UI/UX Improvements
+- **Enhanced scrolling behavior** in all request modal submenus
+- **Improved focus management** with better scroll-to-focus functionality
+- **Visual consistency** across tag, quality profile, and root folder selections
+- **Better error states** with user-friendly messages and recovery options
+- **Optimized list rendering** with LazyColumn performance improvements
+
+### Bug Fixes
+
+#### Request Modal Enhancements
+- **Fixed tag integration** in request payload construction
+- **Improved server switching** with proper tag data updates
+- **Enhanced season selection** with better visual hierarchy
+- **Fixed focus restoration** after modal interactions
+
+#### Performance Optimizations
+- **Reduced API calls** during media details polling by using cached ratings
+- **Improved memory usage** with better cache management
+- **Enhanced scrolling performance** in long lists
+- **Optimized component rendering** with reduced recompositions
+
+### Internationalization
+- **Added new string resources** for Sonarr lookup functionality
+- **Enhanced tag-related translations** across all supported languages
+- **Improved error message localization** for better user experience
+
+---
+
+## 0.25.5
+
+### Bug Fixes
+
+#### Media Details Performance and Architecture
+- **Fixed excessive API calls and polling conflicts** by implementing proper request deduplication and cooldown mechanisms
+- **Enhanced caching system** with improved cache management and reduced redundant network requests
+- **Optimized media details polling** with better lifecycle management and reduced frequency (15s/30s intervals)
+- **Fixed race conditions** in media details fetching with mutex-based synchronization
+- **Improved ratings API integration** with caching to prevent duplicate requests
+
+#### UI/UX Improvements
+- **Reduced instruction count** by removing excessive debug logging throughout MediaDetails screen
+- **Enhanced component architecture** by extracting action buttons, carousels, and content layout into separate components
+- **Improved focus management** with dedicated FocusArea constants and better state organization
+- **Streamlined MediaDownloadStatus component** to use shared state instead of duplicate orchestration
+- **Better error handling** for API failures with graceful degradation
+
+#### State Management Enhancements
+- **Centralized MediaDetailsStateManager** for better state organization and reduced recomposition
+- **Improved polling coordination** between different components to prevent conflicts
+- **Enhanced cache cleanup** with automatic expiration and memory management
+- **Better lifecycle handling** for polling to prevent unnecessary start/stop cycles
+
+### Technical Improvements
+
+#### Architecture Refactoring
+- **Modularized MediaDetails screen** into focused components (ActionButtons, Carousels, ContentLayout)
+- **Extracted FocusArea constants** into dedicated state management file
+- **Improved component separation** for better maintainability and testability
+- **Enhanced state sharing** between components to reduce duplication
+
+#### Performance Optimizations
+- **Reduced API call frequency** with intelligent caching and cooldown mechanisms
+- **Improved memory usage** with better cache management and cleanup
+- **Enhanced polling efficiency** with proper job tracking and lifecycle management
+- **Optimized component rendering** by reducing unnecessary recompositions
+
+---
+
+## 0.25.4
+
+### Bug Fixes
+
+#### Issue Modal Navigation and Focus Management
+- **Fixed focus restoration after IME keyboard closes** in AddCommentModal and IssueReportModal
+- **Enhanced D-pad navigation** in issue modals with proper focus state preservation
+- **Improved text input handling** with keyboard trigger system for consistent focus management
+- **Fixed modal scrolling** to top when navigating to "None" option in AddCommentModal
+- **Enhanced submit button validation** with proper precanned issue checking and user feedback
+
+#### Media Details Auto-Refresh
+- **Fixed polling state synchronization** by ensuring single ViewModel instance across components
+- **Enhanced auto-refresh behavior** to pause during issue modal interactions and resume after closing
+- **Improved data freshness** with forced refresh when opening Issue Details modal
+- **Fixed focus restoration** after IME Done/Back actions in text fields
+
+#### Navigation Improvements
+- **Enhanced up-navigation** from common issues section back to issue type selection
+- **Fixed Cancel to Submit button navigation** in IssueReportModal
+- **Improved scroll positioning** for better focus visibility in modal lists
+
+### Technical Improvements
+
+#### Architecture Enhancements
+- **Unified ViewModel usage** to prevent multiple SeerrViewModel instances and ensure state consistency
+- **Enhanced focus management** with explicit controller state updates after IME interactions
+- **Improved modal lifecycle handling** with proper focus restoration and state management
+- **Better error handling** for form validation with user-friendly feedback messages
+
+#### UI/UX Enhancements
+- **Consistent focus behavior** across all issue-related modals
+- **Improved keyboard interaction** with proper IME handling and focus restoration
+- **Enhanced navigation flow** with better button state management and validation
+- **Better visual feedback** for form validation errors and user actions
+
+---
+
+## 0.25.2
+
+### Bug Fixes
+
+#### Issue Modal Navigation
+- **Fixed device-specific BACK button handling** in issue reporting and management modals
+- **Resolved Chromecast compatibility issue** - BACK button now works consistently on physical devices
+- **Enhanced key event handling** - issue modals now explicitly intercept BACK key events in onKeyEvent (matching RequestModal pattern)
+- **Improved device compatibility** - ensures BACK button works consistently across emulator and physical devices
+- **Nested modal behavior corrected** - BACK now closes only the top-most modal (e.g., Add Comment) without closing the underlying Issue Details or returning to Media Details
+- **Prevented cascading close** from nested modals by tracking child Back events and ignoring parent Back within a short window
+
+### Technical Improvements
+
+#### Modal Event Handling
+- **Enhanced key event handling** - issue modals now explicitly intercept BACK key events in onKeyEvent (matching RequestModal pattern)
+- **Improved device compatibility** - ensures BACK button works consistently across emulator and physical devices
+- **Maintained dual handling** - both BackHandler and explicit key event handling for maximum compatibility
+- **Global back suppression** in `MediaDetails` while modals are visible and for 600ms after a modal Back/close to avoid unintended navigation
+- **Explicit Back KeyDown/KeyUp consumption** in `AddCommentModal`, `IssueDetailsModal`, and `IssueReportModal` to prevent bubbling
+- **Parent notification on child Back** (`AddCommentModal` → `IssueDetailsModal`) to avoid double-close
+- **Minor compile fix**: added missing key input imports in `IssueReportModal`
+
+#### Requests
+- **4K request flow fixed**: correctly routes tier-specific server selection and prevents fallback to regular tier when 4K is available
+- **Auto-submit guard improved**: avoids duplicate submissions and ensures direct submit respects selected tier and server
+
+#### UI/UX
+- **Tag icon rendering fixed**: corrected icon alignment/visibility in tag chips and ensured proper focus highlight
+- **Minor visual polish** across request/action buttons for consistent focus borders
+
+---
+
+## 0.25.1
+
+### Bug Fixes
+
+#### Issue Modal Navigation
+- **Fixed BACK button functionality** in issue reporting and management modals
+- **Resolved modal focus conflicts** between MediaDetails DpadController and issue modal BackHandlers
+- **Improved modal independence** - issue modals now handle their own BACK button events properly
+- **Enhanced user experience** for issue reporting workflow with working cancel/back navigation
+
+### Technical Improvements
+
+#### Modal Event Handling
+- **Separated BACK button handling** between main screen and modal overlays
+- **Removed interference** from parent screen's DpadController for modal-specific events
+- **Maintained proper debouncing** (500ms) for modal BACK button events
+- **Preserved existing functionality** for main MediaDetails screen BACK navigation
+
+---
+
+## 0.25.0
+
+### Major Features
+
+#### Issue Reporting and Management System
+- **Complete issue reporting system** for media quality and playback problems
+- **Issue creation workflow** with categorized issue types (Video, Audio, Subtitle, Other)
+- **Precanned issue descriptions** for common problems with customizable options
+- **Issue details modal** for viewing and managing existing issues
+- **Comment system** for issue discussions and updates
+- **Season/episode selection** for TV series issue reporting
+- **Issue status tracking** (Open, Resolved) with visual indicators
+
+#### Enhanced Media Details Integration
+- **Issue button integration** in media details screen with smart visibility
+- **Issue count indicators** showing number of reported issues per media
+- **Seamless navigation** between media details and issue management
+
+### UI/UX
+
+#### Issue Reporting Interface
+- **Comprehensive issue report modal** with intuitive D-pad navigation
+- **Categorized issue selection** with radio button interface for TV users
+- **Custom description support** with text input for detailed issue reporting
+- **Season/episode picker** for TV series with increment/decrement controls
+- **Smart form validation** ensuring meaningful issue descriptions
+
+#### Issue Management Interface
+- **Issue list view** with status badges and metadata display
+- **Comment threading** showing issue history and discussions
+- **Issue status indicators** with color-coded badges (Open/Resolved)
+- **User attribution** showing who reported and commented on issues
+- **Auto-updating timestamps** for issue and comment timestamps
+
+#### Enhanced Action Buttons
+- **Issue reporting buttons** integrated into media action button system
+- **Smart button visibility** based on media availability and existing issues
+- **Dual-tier support** for HD and 4K issue reporting
+- **Visual status indicators** for issue presence and count
+
+### API/Models
+
+#### Issue Data Models
+- **Comprehensive issue models** with full serialization support
+- **Issue type enumeration** (Video, Audio, Subtitle, Other)
+- **Issue status tracking** with proper state management
+- **Comment system models** for issue discussions
+- **User attribution models** for issue ownership and modification tracking
+
+#### API Integration
+- **Issue creation endpoints** with proper request/response handling
+- **Comment management** with add comment functionality
+- **Issue repository pattern** for clean data access
+- **Error handling** with proper API result types
+
+### Technical Improvements
+
+#### Architecture Enhancements
+- **IssueViewModel** for centralized issue state management
+- **Modal management system** with proper focus handling
+- **Focus management utilities** for D-pad navigation
+- **Refresh management** for data synchronization after issue operations
+
+#### Component Architecture
+- **Modular UI components** for issue reporting and management
+- **Reusable action buttons** with enhanced functionality
+- **Carousel components** for related media and person displays
+- **Media information components** with status integration
+
+#### Navigation and Focus
+- **Enhanced D-pad navigation** throughout issue management flow
+- **Focus state management** with proper restoration
+- **Modal overlay system** with z-index management
+- **Back button handling** with debouncing for TV interface
+
+### Bug Fixes
+
+#### UI/UX Improvements
+- **Fixed focus management** in modal overlays
+- **Improved navigation flow** between issue creation and management
+- **Enhanced error handling** for API failures
+- **Better state management** for complex modal interactions
+
+---
+
+## 0.24.3
+
+### Major Features
+- Introduced a centralized navigation/focus system for Android TV:
+  - `NavigationCoordinator` as the single source of truth for route changes, back-stack entry processing, and back debouncing.
+  - App-wide `AppFocusManager` and a configurable `DpadController` with screen-specific DPAD configs (`ScreenDpadConfigs`).
+  - Persistent, always-on `MainTopBar` with its own `TopBarController` handling D-pad and actions.
+
+### UI/UX
+- Persistent top bar shown across `main`, `search`, `mediaDiscovery`, `details`, and `person` routes with Search/Settings indicators and clock.
+- Settings Menu:
+  - Added “Check for Update” entry for direct flavor, with dialog when an update is available; otherwise shows a toast.
+  - Debounced Back handling and improved z-order so it overlays content/top bar reliably.
+  - Clear version display (`BuildConfig.VERSION_NAME`) and streamlined submenus.
+- Media Discovery:
+  - More robust grid state restore when returning from details; improved backdrop and loading visuals.
+  - Smoother pagination: earlier “near bottom” detection and consistent loading row.
+  - Search bar interactions refined for DPAD and IME handoff.
+- Person screen:
+  - Focus-aware sections (Top/Read More/Known For/Crew) integrated with global focus; backdrop cycles when idle and follows selection when focused.
+- Media carousels:
+  - `EnhancedMediaCarousel` scrolling made more resilient with debouncing and emergency positioning to keep the selected item visible.
+- Media cards:
+  - Improved badges/status icons; pending/available state derived from regular and 4K status.
+
+### API/Models
+- Sonarr models extended: servers now include tags, optional language profiles, and richer server info (`SonarrServerInfo`).
+
+### Startup / Updates
+- Direct flavor: splash checks for updates before config/auth steps; unified loading step feedback maintained.
+
+### Technical
+- Centralized DPAD registration per screen; screens save/restore focus and DPAD state via coordinator.
+- `ScrollPositionManager` reworked: simplified locking, direction tracking, and periodic cleanup job.
+- Project-wide Kotlin/Compose plugin alignment maintained (Kotlin 2.1.0 toolchain).
+
+---
+## 0.24.2
+
+### Startup / Configuration
+- Sonarr/Radarr loading at startup now shows explicit errors when configuration calls fail (HTTP 4xx/5xx), instead of reporting "Not configured".
+- "Not configured" is only shown for successful calls returning an empty list (HTTP 200 with no servers).
+- Startup sequence remains blocking: each step waits/timeout-completes before proceeding, reducing misleading splash messages.
+
+### Requests / API Alignment
+- Movie requests: removed redundant `tmdbId` field; `mediaId` continues to carry the TMDB id.
+- TV requests: include `tvdbId` when available (alongside `mediaId`=TMDB) to improve Sonarr mapping and avoid backend mis-resolution.
+
+### UI/UX
+- Request Action Modal: moved season chips below the media status to prevent cramped layout; disabled chip text wrapping so season tags like `S5` never split across lines.
+
+### Minor
+- Avoid token refresh while splash/update check is active to prevent interference during startup.
+
+---
+## 0.24.1
+
+### Major Features
+
+#### Media Details Screen Overhaul
+- **Complete UI/UX redesign** of the Media Details screen with improved layout and navigation
+- **Enhanced action button system** with better focus management and D-pad navigation
+- **Improved request flow** with separate HD/4K request options and management capabilities
+- **Better visual hierarchy** with reorganized content sections and improved spacing
+- **Streamlined focus areas** with dedicated constants for different UI elements
+
+#### Automatic Media Details Polling
+- **Real-time updates** for media details when downloads are in progress
+- **Smart polling intervals** (10s when downloading, 20s when idle)
+- **Automatic failure handling** with retry logic and graceful degradation
+- **Performance optimizations** to prevent excessive API calls
+
+#### Enhanced Ratings System
+- **Improved ratings API integration** with proper endpoint handling for movies vs TV shows
+- **Extended ratings models** supporting both combined and flat response formats
+- **Better Rotten Tomatoes integration** with comprehensive rating data structure
+
+### Technical Improvements
+
+#### Architecture Changes
+- **Removed MediaDetailsDownloadViewModel** - functionality consolidated into SeerrViewModel
+- **Enhanced SeerrViewModel** with polling capabilities and improved state management
+- **Updated dependency injection** with proper Hilt navigation compose integration
+- **Improved API service** with better error handling and endpoint management
+
+#### Dependencies Updated
+- **Kotlin**: 2.2.0 → 2.2.20
+- **Compose BOM**: 2025.08.01 → 2025.09.00
+- **Hilt Navigation Compose**: 1.2.0 → 1.3.0
+- **Navigation Compose**: 2.9.3 → 2.9.4
+- **Ktor**: 3.2.3 → 3.3.0
+- **Activity Compose**: 1.10.1 → 1.11.0
+- **Foundation**: 1.9.0 → 1.9.1
+- **UI**: 1.9.0 → 1.9.1
+
+#### Code Quality
+- **Improved focus management** with better D-pad navigation support
+- **Enhanced error handling** throughout the application
+- **Better state management** with proper lifecycle handling
+- **Code cleanup** and removal of unused functionality
+
+### UI/UX Improvements
+
+#### Request Management
+- **Simplified request action modal** with removed "Request More" functionality
+- **Better request status display** with improved visual feedback
+- **Enhanced download status indicators** with clearer progress representation
+
+#### Navigation Enhancements
+- **Improved focus areas** with dedicated constants for different UI sections
+- **Better D-pad navigation** throughout the application
+- **Enhanced accessibility** for Android TV users
+
+#### Media Information Display
+- **Enhanced media info table** with additional metadata support
+- **Improved person screen** with better layout and information display
+- **Better media discovery** with enhanced filtering and display options
+
+### Configuration and Setup
+
+#### Development Environment
+- **Updated code style configuration** for consistent formatting
+- **Enhanced project structure** with better organization
+- **Improved build configuration** with updated version codes
+
+#### Documentation
+- **Comprehensive requirements analysis** with detailed feature specifications
+- **Added TODO tracking** with prioritized development roadmap
+- **Enhanced project documentation** with better organization
+
+### Bug Fixes
+
+#### API Integration
+- **Fixed ratings endpoint handling** for different media types
+- **Improved error handling** for network requests
+- **Better timeout management** for API calls
+
+#### UI Issues
+- **Fixed focus management** issues in various screens
+- **Resolved navigation problems** in media details
+- **Improved state consistency** across different UI components
+
+### Removed Features
+
+#### Deprecated Functionality
+- **Removed MediaDetailsDownloadViewModel** - functionality moved to SeerrViewModel
+- **Removed "Request More" button** from request action modal
+- **Cleaned up unused code** and deprecated methods
+
+### Version Information
+
+- **Version Code**: 82 → 83
+- **Version Name**: 0.24.0 → 0.24.1
+- **Target SDK**: 36
+- **Minimum SDK**: 25

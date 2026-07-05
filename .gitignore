@@ -1,0 +1,39 @@
+.cursor/
+.cxx
+.DS_Store
+.externalNativeBuild
+.gradle
+# Android Studio / IntelliJ IDEA - exclude user-specific files
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
+.idea/.name
+.idea/usage.statistics.xml
+.idea/dictionaries/
+.idea/sqldialects.xml
+.idea/datasources.xml
+.idea/dataSources.xml
+.idea/dataSources.local.xml
+# User-specific IDE settings
+.idea/caches/
+.idea/deploymentTargetDropDown.xml
+.idea/deviceManager.xml
+.idea/AndroidProjectSystem.xml
+.idea/appInsightsSettings.xml
+.idea/markdown.xml
+.idea/runConfigurations.xml
+.idea/deploymentTargetSelector.xml
+# Include shared settings (codeStyles, inspectionProfiles, gradle.xml, misc.xml, vcs.xml, compiler.xml, kotlinc.xml, etc.)
+.kotlin/sessions
+*.iml
+/build
+/captures
+/local.properties
+local.properties
+tv/debug
+tv/direct
+tv/play
+tv/release
+tv/signing.properties
+tv/browser-config.properties
+*.hprof
